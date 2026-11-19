@@ -1,0 +1,65 @@
+import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
+
+const ORIGIN = 'https://anyryde.com';
+const publicPages = {
+  '/': [
+    'AnyRyde | A Fairer, More Transparent Ride Marketplace',
+    'Explore AnyRyde, a ride marketplace designed to give riders clear choices and drivers more control through competitive ride bidding.',
+  ],
+  '/about': [
+    'About AnyRyde | Fair, Transparent Rides',
+    'Learn about AnyRyde’s approach to fairer ride options, transparent choices, and a ride marketplace built around riders and drivers.',
+  ],
+  '/contact': [
+    'Contact AnyRyde',
+    'Contact AnyRyde for help with the ride marketplace, rider and driver accounts, or general questions.',
+  ],
+  '/careers': [
+    'Careers at AnyRyde',
+    'Explore opportunities to help build a more transparent ride marketplace for riders and drivers.',
+  ],
+  '/press': [
+    'AnyRyde News and Press',
+    'Company news, announcements, and press information from AnyRyde.',
+  ],
+};
+
+function setMeta(key, content, attribute = 'name') {
+  let node = document.head.querySelector(`meta[${attribute}="${key}"]`);
+  if (!node) {
+    node = document.createElement('meta');
+    node.setAttribute(attribute, key);
+    document.head.appendChild(node);
+  }
+  node.setAttribute('content', content);
+}
+
+export default function SeoMetadata() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    const path = pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
+    const metadata = publicPages[path];
+    const [title, description] = metadata || ['AnyRyde', 'AnyRyde ride marketplace.'];
+    const canonical = `${ORIGIN}${path}`;
+
+    document.title = title;
+    setMeta('description', description);
+    setMeta('robots', metadata ? 'index, follow' : 'noindex, nofollow');
+    setMeta('og:title', title, 'property');
+    setMeta('og:description', description, 'property');
+    setMeta('og:url', canonical, 'property');
+    setMeta('twitter:card', 'summary_large_image');
+
+    let link = document.head.querySelector('link[rel="canonical"]');
+    if (!link) {
+      link = document.createElement('link');
+      link.rel = 'canonical';
+      document.head.appendChild(link);
+    }
+    link.href = canonical;
+  }, [pathname]);
+
+  return null;
+}
