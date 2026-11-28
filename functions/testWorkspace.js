@@ -44,7 +44,7 @@ async function designate(email, role, actor) {
       const [profile, application] = await Promise.all([
         tx.get(db.doc('driverDiscovery/' + uid)), tx.get(db.doc('driverApplications/' + uid))
       ]);
-      if (!verifiedDriver(profile, application))
+      if (!verifiedDriver(profile, application) || !(await sourceApproved(tx, db, application)))
         throw new https.HttpsError('failed-precondition', 'A verified, approved driver and dispatch vehicle are required.');
       const projection = { existingAccount: true, online: false, eligible: true };
       for (const key of ['vehicleId','verifiedPassengerSeats','publicVehicleLabel','publicName','publicLicensePlate','verifiedRating','powertrain','efficiency','price','priceAsOfMs','wearCentsPerMile','pickupMiles','pickupMinutes']) {
@@ -64,10 +64,17 @@ function verifiedDriver(profile, application) {
   const states = ['webApplication.status','status','approvalStatus.status','applicationStatus'].map(k => application.get(k)).filter(Boolean);
   if (states.some(s => ['rejected','suspended'].includes(s)) || !['approved','active'].includes(states[0])) return false;
   const today = new Date().toISOString().slice(0,10);
-  return ['licenseExpiry','insuranceExpiry'].every(k => {
+  return ['licenseExpiry','insuranceExpiry','registrationExpiry'].every(k => {
     const expiry = application.get('webApplication.fields.' + k);
     return expiry == null || (typeof expiry === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(expiry) && expiry >= today);
   });
+}
+
+async function sourceApproved(tx, db, application) {
+  const linked = application.get('dispatchSourceId');
+  if (!linked || linked === application.id) return true;
+  const source = await tx.get(db.doc('driverApplications/' + linked));
+  return ['approved','active'].includes(source.get('webApplication.status'));
 }
 
 async function currentDriver(tx, profile) {
@@ -76,7 +83,7 @@ async function currentDriver(tx, profile) {
   const [live, application, cooldown] = await Promise.all([
     tx.get(db.doc('driverDiscovery/' + uid)), tx.get(db.doc('driverApplications/' + uid)), tx.get(db.doc('driver_cooldowns/' + uid))
   ]);
-  return verifiedDriver(live, application) && live.get('vehicleId') === profile.get('vehicleId') &&
+  return verifiedDriver(live, application) && (await sourceApproved(tx, db, application)) && live.get('vehicleId') === profile.get('vehicleId') &&
     !(cooldown.get('until_ts')?.toMillis() > Date.now());
 }
 module.exports = { testWorkspace, isAccountAdmin, designate, currentDriver };

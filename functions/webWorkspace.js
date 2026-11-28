@@ -302,6 +302,7 @@ async function handle(
         if(expiry && String(expiry).slice(0,10)<new Date().toISOString().slice(0,10))outstanding.push(label+' renewal');
         if(!expiry&&!Object.entries(docs).some(([k,v])=>matcher.test(k)&&v?.verified===true))outstanding.push(label+' verification not recorded');
       }
+      if(result.fields.registrationExpiry && result.fields.registrationExpiry < new Date().toISOString().slice(0,10))outstanding.push('Registration renewal');
       result.outstanding=outstanding;
       result.verifiedVehicle=trusted.get('vehicleId')||null;
       const project=process.env.GCLOUD_PROJECT;

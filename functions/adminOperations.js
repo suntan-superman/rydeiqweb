@@ -93,6 +93,7 @@ const snapshot = async (db, name) =>
   (await db.collection(name).get()).docs.map((d) => ({
     ...d.data(),
     _id: d.id,
+    _version: d.updateTime.toDate().toISOString(),
   }));
 function files(d) {
   const f = { ...d.document_upload, ...d.documents };
@@ -353,7 +354,10 @@ async function operationsData(db, simulation, scoped) {
         licenseState: w.licenseState || d.licenseInfo?.state,
         licenseNumber: w.license || d.licenseInfo?.number,
         insuranceCompany: v.insuranceCompany,
-        registrationExpiry: date(v.registrationExpiration).slice(0, 10),
+        reviewVersion: d._version,
+        plate: v.licensePlate || v.plate || w.plate || "",
+        passengerSeats: w.seats || "",
+        registrationExpiry: date(w.registrationExpiry || v.registrationExpiration).slice(0, 10),
         notes: [d.adminNotes, d.approvalStatus?.notes, d.webApplication?.reason]
           .filter((x) => typeof x === "string")
           .join(" · "),
@@ -641,6 +645,67 @@ async function handle(input, context, workspace) {
       type: meta.contentType,
       name: f.key,
     };
+  }
+  if (input.op === "operationsDecision" && decision === "verify_dispatch") {
+    if (area !== "Applications" || fixtureRole || local)
+      fail("permission-denied", "Use an administrator account to verify a driver.");
+    const uid = input.owner;
+    if (typeof uid !== "string" || !uid || uid.includes("/") || uid === context.auth.uid)
+      fail("permission-denied", "Select another driver's account.");
+    const user = await admin.auth().getUser(uid);
+    if (user.disabled || !user.email || user.customClaims?.anyrydeTestRole)
+      fail("failed-precondition", "Select an enabled driver account.");
+    if (id !== uid) {
+      try {
+        await admin.auth().getUser(id);
+        fail("failed-precondition", "This application belongs to another sign-in account.");
+      } catch (e) {
+        if (e.code !== "auth/user-not-found") throw e;
+      }
+    }
+    const { plate, label, seats, note } = input;
+    if (input.attested !== true || ![plate, label, note].every(v =>
+      typeof v === "string" && v.trim() && v.length <= 200) ||
+      !Number.isInteger(seats) || seats < 1 || seats > 15)
+      fail("invalid-argument", "Confirm the verified vehicle, passenger seats and review evidence.");
+    const fields = {};
+    const today = new Date().toISOString().slice(0, 10);
+    for (const key of ["licenseExpiry", "insuranceExpiry", "registrationExpiry"]) {
+      const v = input[key];
+      if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v) ||
+          !Number.isFinite(Date.parse(v)) || new Date(v).toISOString().slice(0, 10) !== v || v < today)
+        fail("invalid-argument", "Enter valid current expiration dates for all three credentials.");
+      fields["webApplication.fields." + key] = v;
+    }
+    const canonical = db.collection("driverApplications").doc(uid);
+    const dispatch = db.collection("driverDiscovery").doc(uid);
+    return db.runTransaction(async tx => {
+      const source = await tx.get(ref);
+      const account = id === uid ? source : await tx.get(canonical);
+      const projection = await tx.get(dispatch);
+      if (!source.exists || !account.exists || source.updateTime.toDate().toISOString() !== input.version)
+        fail("aborted", "Refresh the application and review it again.");
+      const original = source.data(), target = account.data();
+      if (![original.uid, original.userId, original.driverId].every(k => !k || k === uid || k === id) ||
+          ![target.uid, target.userId, target.driverId].every(k => !k || k === uid) ||
+          (uid !== id && contact(original).email.toLowerCase() !== user.email.toLowerCase()) ||
+          (contact(target).email && contact(target).email.toLowerCase() !== user.email.toLowerCase()) ||
+          (target.dispatchSourceId && target.dispatchSourceId !== id))
+        fail("failed-precondition", "The application cannot be matched to this account.");
+      if (!["approved","active"].includes(reviewStatus(original)) ||
+          ![original,target].every(d => ![d.status,d.applicationStatus,d.approvalStatus?.status,d.webApplication?.status]
+            .some(v => ["suspended","rejected","needs_changes"].includes(v))))
+        fail("failed-precondition", "An approved application in good standing is required.");
+      const update = { ...fields, "webApplication.status": "approved",
+        operationsHistory: FieldValue.arrayUnion({ decision, by: context.auth.uid, at: new Date().toISOString(), note: note.trim() }),
+        updatedAt: FieldValue.serverTimestamp() };
+      if (id !== uid) tx.update(ref, update);
+      tx.update(canonical, { ...update, dispatchSourceId: id });
+      tx.set(dispatch, { eligible: true, vehicleId: projection.get("vehicleId") || uid + "-vehicle",
+        verifiedPassengerSeats: seats, publicLicensePlate: plate.trim(), publicVehicleLabel: label.trim(),
+        verifiedBy: context.auth.uid, verifiedAt: FieldValue.serverTimestamp() }, { merge: true });
+      return { saved: true };
+    });
   }
   const note = typeof input.note === "string" ? input.note.trim() : "";
   if (note.length > 1000)

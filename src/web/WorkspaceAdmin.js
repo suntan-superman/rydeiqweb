@@ -580,6 +580,28 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
               ))}
             </>
           )}
+        {section === "Applications" && account?.auth && ["approved", "active"].includes(record.status) && (
+          <form key={record.id + record.reviewVersion} onSubmit={e => {
+            e.preventDefault();
+            const values = Object.fromEntries(new FormData(e.currentTarget));
+            action({ ...values, op: "operationsDecision", area: section, decision: "verify_dispatch",
+              id: record.id, owner: record.owner, version: record.reviewVersion,
+              seats: Number(values.seats), attested: values.attested === "on" },
+              "Dispatch verification saved. Open Drivers and select Enable driver testing for this account.");
+          }}>
+            <h3>Verify driver for dispatch</h3>
+            <p>Review the existing documents or current renewal evidence. Enter the dates and vehicle details you verified.</p>
+            {[["licenseExpiry", "License expiration", record.license], ["insuranceExpiry", "Insurance expiration", record.insurance],
+              ["registrationExpiry", "Registration expiration", record.registrationExpiry]].map(([name, label, value]) =>
+              <label key={name}>{label}<input required type="date" name={name} defaultValue={value || ""} min={new Date().toISOString().slice(0,10)} /></label>)}
+            <label>Vehicle year, make and model<input required name="label" maxLength={200} defaultValue={record.vehicle} /></label>
+            <label>License plate<input required name="plate" maxLength={200} defaultValue={record.plate} /></label>
+            <label>Passenger seats excluding driver<input required name="seats" type="number" min="1" max="15" defaultValue={record.passengerSeats} /></label>
+            <label>Evidence reviewed<input required name="note" maxLength={200} placeholder="Describe the records or renewal confirmations reviewed" /></label>
+            <label><input required type="checkbox" name="attested" /> I verified the current license, insurance, registration and dispatch vehicle for {record.email}.</label>
+            <button disabled={busy} type="submit">Save dispatch verification</button>
+          </form>
+        )}
         {(section === "Applications" ||
           (["Support", "Incidents"].includes(section) &&
             !["closed", "resolved"].includes(record.status))) && (
