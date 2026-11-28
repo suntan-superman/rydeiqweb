@@ -1,0 +1,257 @@
+.ops-shell {
+  display: grid;
+  grid-template-columns: 208px minmax(0, 1fr);
+  min-height: 100vh;
+  background: #f5f7f6;
+  color: #183b38;
+  font:
+    15px/1.45 system-ui,
+    sans-serif;
+}
+.ops-side {
+  background: #123c38;
+  color: white;
+  padding: 18px 12px;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  box-sizing: border-box;
+  overflow: auto;
+}
+.ops-brand {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: white;
+  font-size: 24px;
+  font-weight: 750;
+  text-decoration: none;
+  margin: 0 10px 24px;
+}
+.ops-brand img {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+}
+.ops-side nav {
+  display: grid;
+  gap: 3px;
+}
+.ops-shell button,
+.ops-head summary {
+  font: inherit;
+  cursor: pointer;
+}
+.ops-side button {
+  background: none;
+  border: 0;
+  border-radius: 6px;
+  color: #deeee7;
+  text-align: left;
+  padding: 9px 13px;
+}
+.ops-side button[aria-current],
+.ops-side button:hover {
+  background: #276259;
+  color: white;
+}
+.ops-main {
+  min-width: 0;
+}
+.ops-head,
+.ops-heading,
+.ops-item,
+.ops-pages {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ops-head {
+  padding: 12px 24px;
+  background: white;
+  border-bottom: 1px solid #d7dfdc;
+}
+.ops-head details {
+  position: relative;
+}
+.ops-head details button {
+  position: absolute;
+  right: 0;
+  z-index: 2;
+  background: white;
+  width: 100%;
+}
+.ops-main main {
+  padding: 20px 24px;
+  max-width: 1550px;
+  margin: auto;
+}
+.ops-shell h1 {
+  font-size: 26px;
+  margin: 0;
+}
+.ops-shell h2 {
+  font-size: 20px;
+  margin: 22px 0 10px;
+}
+.ops-shell h3 {
+  font-size: 16px;
+  margin: 20px 0 8px;
+}
+.ops-shell label {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.ops-main button,
+.ops-shell input,
+.ops-shell select,
+.ops-shell textarea {
+  border: 1px solid #b9cac5;
+  border-radius: 6px;
+  background: white;
+  color: #163e38;
+  padding: 7px 11px;
+}
+.ops-main button:hover {
+  background: #e6f4ef;
+}
+.ops-main button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ops-tools,
+.ops-pages {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 16px 0;
+}
+.ops-pages {
+  align-items: center;
+  justify-content: flex-end;
+}
+.ops-table,
+.ops-detail,
+.ops-metrics button,
+.ops-item {
+  background: white;
+  border: 1px solid #d6dfdb;
+  border-radius: 8px;
+}
+.ops-table {
+  overflow-x: auto;
+}
+.ops-table table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 14px;
+}
+.ops-table th,
+.ops-table td {
+  padding: 9px;
+  text-align: left;
+  border-bottom: 1px solid #e0e8e4;
+  vertical-align: top;
+}
+.ops-table th {
+  background: #eaf1ee;
+  white-space: nowrap;
+}
+.ops-detail {
+  padding: 18px;
+}
+.ops-detail button {
+  margin: 3px;
+}
+.ops-detail small,
+.ops-muted,
+.ops-empty {
+  color: #506660;
+}
+.ops-detail > small,
+.ops-link {
+  display: block;
+}
+.ops-detail textarea {
+  min-height: 60px;
+}
+.ops-fields,
+.ops-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  gap: 12px;
+}
+.ops-fields dt,
+.ops-metrics span {
+  font-size: 13px;
+  color: #49635a;
+}
+.ops-fields dd {
+  margin: 3px 0;
+  overflow-wrap: anywhere;
+}
+.ops-metrics {
+  margin-top: 16px;
+}
+.ops-metrics button {
+  text-align: left;
+  padding: 14px;
+}
+.ops-metrics strong {
+  display: block;
+  font-size: 25px;
+}
+.ops-item {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px;
+  margin-bottom: 5px;
+  text-align: left;
+}
+.ops-menu {
+  display: none;
+}
+.ops-shell button:focus-visible,
+.ops-shell summary:focus-visible {
+  outline: 3px solid #078673;
+}
+.ops-head summary {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 800px) {
+  .ops-shell {
+    display: block;
+  }
+  .ops-side {
+    position: static;
+    height: auto;
+    padding: 8px 12px;
+  }
+  .ops-brand {
+    margin: 0;
+  }
+  .ops-side nav {
+    display: none;
+  }
+  .ops-side.expanded nav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .ops-menu {
+    display: block;
+  }
+  .ops-head,
+  .ops-main main {
+    padding: 12px;
+  }
+  .ops-head strong {
+    display: none;
+  }
+  .ops-metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

@@ -417,6 +417,7 @@ export default function Workspace({ mode }) {
   const admin = mode.startsWith('admin'),
     login = mode === 'login',
     role = mode.startsWith('driver') ? 'driver' : 'rider';
+  if (admin && user && access?.admin && !error) return <Admin service={service} canDesignate={access.canDesignate} />;
   return (
     <section className="workspace">
       <div className="row">

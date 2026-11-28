@@ -1,201 +1,916 @@
-import React, { useEffect, useState } from 'react';
-const areas = [
-  'Overview',
-  'Applications',
-  'Drivers',
-  'Accounts',
-  'Vehicles',
-  'Rides',
-  'Reliability',
-  'Fares',
-  'Support',
-  'Incidents',
+import React, { useEffect, useState } from "react";
+import { signOut } from "firebase/auth";
+import "./operations.css";
+
+const sections = [
+  "Overview",
+  "Applications",
+  "Drivers",
+  "Riders",
+  "Vehicles",
+  "Rides",
+  "Reliability",
+  "Pricing",
+  "Support",
+  "Incidents",
+  "Settings",
 ];
+const labels = {
+  Pricing: "Pricing & Fees",
+  name: "Name",
+  email: "Email",
+  phone: "Phone",
+  date: "Date",
+  registered: "Registered",
+  status: "Status",
+  needs: "Outstanding documents",
+  eligible: "Dispatch eligible",
+  online: "Online",
+  vehicle: "Vehicle",
+  license: "License expiry",
+  insurance: "Insurance expiry / status",
+  accountStatus: "Account status",
+  completed: "Completed rides",
+  lastRide: "Last ride",
+  driver: "Assigned driver",
+  plate: "Plate",
+  capacity: "Seats",
+  verification: "Verification",
+  payment: "Payment status",
+  awarded: "Awarded",
+  rate: "Completion rate",
+  cancellations: "Driver cancellations",
+  roleLabel: "Roles",
+  profileStatus: "Profile information",
+  rider: "Rider",
+  fare: "Fare",
+  fuel: "Fuel / energy",
+  registration: "Registration",
+  previousDecision: "Previous approval / rejection",
+  onTime: "On-time pickup",
+  approvedCapabilities: "Approved capabilities",
+  declared: "Declared capabilities",
+  receipt: "Receipt",
+  settlement: "Driver settlement",
+  deduction: "Platform deduction",
+  licenseNumber: "Declared license number",
+  owner: "Account reference",
+  id: "Record reference",
+};
+const columns = {
+  Applications: ["name", "email", "phone", "date", "status", "needs"],
+  Drivers: [
+    "name",
+    "email",
+    "phone",
+    "registered",
+    "status",
+    "eligible",
+    "online",
+    "vehicle",
+    "licenseStatus",
+    "license",
+    "insuranceStatus",
+    "insurance",
+  ],
+  Riders: [
+    "name",
+    "email",
+    "phone",
+    "registered",
+    "accountStatus",
+    "completed",
+    "lastRide",
+  ],
+  Vehicles: [
+    "name",
+    "driver",
+    "plate",
+    "fuel",
+    "capacity",
+    "registration",
+    "insurance",
+    "verification",
+  ],
+  Rides: ["date", "rider", "driver", "name", "status", "fare", "payment"],
+  Reliability: [
+    "name",
+    "awarded",
+    "completed",
+    "rate",
+    "cancellations",
+    "onTime",
+    "rating",
+    "restriction",
+  ],
+  Support: ["name", "date", "status"],
+  Incidents: ["name", "date", "status"],
+  Settings: ["name", "email", "roleLabel", "accountStatus", "profileStatus"],
+};
+const title = (k) =>
+  labels[k] ||
+  String(k)
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/[_-]/g, " ")
+    .replace(/^./, (x) => x.toUpperCase());
+const display = (v, k) => {
+  if (v === null || v === undefined || v === "") return "Not recorded";
+  if (typeof v === "boolean") return v ? "Yes" : "No";
+  if (Array.isArray(v))
+    return v.map((x) => display(x)).join(" · ") || "None recorded";
+  if (typeof v === "object")
+    return (
+      Object.entries(v)
+        .filter(([, x]) => x != null)
+        .map(([n, x]) => title(n) + " · " + display(x))
+        .join(" / ") || "None recorded"
+    );
+  if (typeof v === "string" && /^\d{4}-\d\d-\d\dT/.test(v))
+    return new Date(v).toLocaleString();
+  return k === "status" || k === "decision" ? title(v) : String(v);
+};
+const awaiting = (r) =>
+  [
+    "submitted",
+    "review_pending",
+    "pending",
+    "pending_review",
+    "under_review",
+    "background_check_pending",
+  ].includes(r.status);
+const expiring = (r) =>
+  [r.license, r.insurance].some(
+    (d) => d && Date.parse(d) <= Date.now() + 30 * 86400000,
+  );
+const metrics = [
+  ["Registered riders", "Riders", "auth", (r) => r.auth],
+  [
+    "Registered drivers",
+    "Drivers",
+    "auth",
+    (r) => r.auth && r.registeredDriver,
+  ],
+  ["Pending applications", "Applications", "pending", awaiting],
+  [
+    "Approved drivers",
+    "Drivers",
+    "approved",
+    (r) => ["approved", "active"].includes(r.status),
+  ],
+  ["Online drivers", "Drivers", "online", (r) => r.online === true],
+  ["Registered vehicles", "Vehicles", "all", () => true],
+  [
+    "Open requests",
+    "Rides",
+    "open",
+    (r) =>
+      [
+        "open",
+        "pending",
+        "bidding",
+        "open_for_bids",
+        "requested",
+        "searching",
+      ].includes(r.status),
+  ],
+  ["Completed rides", "Rides", "completed", (r) => r.status === "completed"],
+  [
+    "Cancelled rides",
+    "Rides",
+    "cancelled",
+    (r) => ["cancelled", "canceled"].includes(r.status),
+  ],
+  ["Credentials due or expired", "Drivers", "expiry", expiring],
+  [
+    "Outstanding support",
+    "Support",
+    "outstanding",
+    (r) => !["resolved", "closed"].includes(r.status),
+  ],
+];
+const pricing = [
+  [
+    "Driver platform deduction",
+    "15% of the winning driver fare, rounded to the nearest cent.",
+  ],
+  [
+    "Passenger fees",
+    "The simulation adds $0 in rider fees and additional charges.",
+  ],
+  [
+    "Bid validation",
+    "Integer cents, normally $1–$1,000. A stored ride-specific minimum or maximum takes precedence.",
+  ],
+  [
+    "Bidding window",
+    "15 minutes after request creation. Acceptance requires the current bid revision.",
+  ],
+  [
+    "Cost guidance",
+    "Fuel or electricity, approach mileage, passenger mileage and wear inform the estimate. They do not set the bid.",
+  ],
+  [
+    "Settlement",
+    "Simulated receipt and driver earnings only. Commercial pricing changes require owner approval.",
+  ],
+];
+const blank = {
+  section: "Overview",
+  filter: "all",
+  search: "",
+  from: "",
+  to: "",
+  rider: "",
+  driver: "",
+  page: 0,
+  id: null,
+};
+function Fields({ record, keys }) {
+  const entries = keys.filter(
+    (k) =>
+      record[k] != null &&
+      record[k] !== "" &&
+      (!Array.isArray(record[k]) || record[k].length),
+  );
+  return entries.length ? (
+    <dl className="ops-fields">
+      {entries.map((k) => (
+        <div key={k}>
+          <dt>{title(k)}</dt>
+          <dd>{display(record[k], k)}</dd>
+        </div>
+      ))}
+    </dl>
+  ) : (
+    <p className="ops-muted">No information recorded.</p>
+  );
+}
 export default function WorkspaceAdmin({ service, canDesignate }) {
-  const [area, select] = useState('Overview'),
-    [data, show] = useState(null),
-    [error, fail] = useState(''),
-    [selected, review] = useState(null),
-    [reason, note] = useState(''),
-    [busy, working] = useState(false),
-    [version, reload] = useState(0);
+  const [data, setData] = useState(null),
+    [view, V] = useState(blank),
+    [mobile, M] = useState(false),
+    [error, E] = useState(""),
+    [busy, B] = useState(false),
+    [note, N] = useState(""),
+    [notice, T] = useState(""),
+    [refresh, F] = useState(0);
+  const [confirm, C] = useState("");
   useEffect(() => {
-    let current = true;
-    show(null);
-    fail('');
-    review(null);
+    let active = true;
     service
-      .call({ op: area === 'Overview' ? 'overview' : 'list', area })
-      .then((value) => current && show(value))
-      .catch((e) => current && fail(e.message));
+      .call({ op: "operations" })
+      .then((v) => {
+        if (active) {
+          setData(v);
+          E("");
+        }
+      })
+      .catch((e) => active && E(e.message));
     return () => {
-      current = false;
+      active = false;
     };
-  }, [service, area, version]);
-  async function decide(decision) {
-    working(true);
-    fail('');
+  }, [service, refresh]);
+  const { section, filter, search, from, to, rider, driver, page, id } = view;
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [section, id]);
+  const go = (section, filter = "all", id = null) => {
+    V({ ...blank, section, filter, id });
+    M(false);
+    N("");
+    C("");
+    T("");
+  };
+  const set = (patch) => V((v) => ({ ...v, page: 0, ...patch }));
+  const records = data?.[section] || [],
+    fields = columns[section] || [];
+  const record = records.find((r) => r.id === id);
+  const [events, setEvents] = useState([]);
+  useEffect(() => {
+    let active = true;
+    setEvents([]);
+    if (section === "Rides" && record) {
+      const [source, rideId] = record.id.split("/");
+      service
+        .call({ op: "operationsRideHistory", id: rideId, source })
+        .then((v) => active && setEvents(v))
+        .catch((e) => active && T(e.message));
+    }
+    return () => {
+      active = false;
+    };
+  }, [service, section, record]);
+  const metric = metrics.find(([, s, f]) => s === section && f === filter);
+  const statuses = [
+    ...new Set(
+      records
+        .map((r) => r.status || r.accountStatus || r.verification)
+        .filter(Boolean),
+    ),
+  ].sort();
+  const rows = records.filter(
+    (r) =>
+      (filter === "all" ||
+        (metric
+          ? metric[3](r)
+          : (r.status || r.accountStatus || r.verification) === filter)) &&
+      [r.name, r.email, r.phone, r.plate, r.rider, r.driver, r.id].some((v) =>
+        String(v || "")
+          .toLowerCase()
+          .includes(search.toLowerCase()),
+      ) &&
+      (!from || r.date?.slice(0, 10) >= from) &&
+      (!to || r.date?.slice(0, 10) <= to) &&
+      (!rider || r.rider === rider) &&
+      (!driver || r.driver === driver),
+  );
+  const size = 15,
+    last = Math.max(0, Math.ceil(rows.length / size) - 1),
+    current = Math.min(page, last);
+  const open = (r) => {
+    set({ id: r.id, page });
+    N("");
+    C("");
+    T("");
+  };
+  async function action(payload, message) {
+    if (busy) return;
+    B(true);
+    T("");
     try {
-      await service.call({ op: 'review', decision, id: selected.id, reason });
-      review(null);
-      reload((i) => i + 1);
+      await service.call(payload);
+      T(message);
+      C("");
+      N("");
+      F((n) => n + 1);
     } catch (e) {
-      fail(e.message);
+      T(e.message);
     } finally {
-      working(false);
+      B(false);
     }
   }
-  const [feedback, setFeedback] = useState('');
-  async function setSimulation(event) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    working(true);
-    setFeedback('');
+  async function documentFile(app, key) {
+    B(true);
     try {
-      const role = form.get('role');
-      await service.call({ op: 'designate', fields: { email: form.get('email').trim() }, role });
-      setFeedback(role === 'off' ? 'Simulation access removed.' : 'Simulation access saved. Reopen the mobile app to refresh access.');
-    } catch (err) { setFeedback(err.message); }
-    finally { working(false); }
+      const f = await service.call({
+        op: "operationsFile",
+        area: "Applications",
+        id: app,
+        key,
+      });
+      const bytes = Uint8Array.from(atob(f.content), (ch) => ch.charCodeAt(0));
+      const url = URL.createObjectURL(new Blob([bytes], { type: f.type }));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download =
+        f.name +
+        "." +
+        (f.type === "application/pdf" ? "pdf" : f.type.split("/")[1]);
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (e) {
+      T(e.message);
+    } finally {
+      B(false);
+    }
   }
-  return (
-    <>
-      {canDesignate && area === 'Accounts' && <form className="formcard" onSubmit={setSimulation}>
-        <h3>Simulated ride access</h3>
-        <label>Existing account email<input name="email" type="email" required /></label>
-        <label>Access<select name="role"><option value="rider">Rider</option><option value="driver">Verified driver</option><option value="off">Remove access</option></select></label>
-        <button disabled={busy}>Save access</button>
-        {feedback && <p role="status">{feedback}</p>}
-      </form>}
-      <div className="tabs" aria-label="Operations sections">
-        {areas.map((a) => (
-          <button key={a} aria-pressed={area === a} onClick={() => select(a)}>
-            {a}
-          </button>
-        ))}
-      </div>
-      <h2>{area}</h2>
-      {error && <p role="alert">{error}</p>}
-      {!data && !error && <p role="status">Loading records…</p>}
-      {data &&
-        (area === 'Overview' ? (
-          <div className="cards">
-            {Object.entries(data).map(([key, count]) => (
-              <article key={key}>
-                <h3>{key}</h3>
-                <strong>{count}</strong>
-              </article>
-            ))}
-          </div>
-        ) : data.length ? (
-          <div className="tablewrap">
-            <table>
-              <caption>Up to 50 records</caption>
-              <thead>
-                <tr>
-                  <th>Record</th>
-                  <th>Status</th>
-                  <th>Details</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.map((r) => (
-                  <tr key={r.id}>
-                    <td>{r.name}</td>
-                    <td>{r.status || '—'}</td>
-                    <td>
-                      {area === 'Applications' ? (
-                        <button
-                          onClick={async () => {
-                            try {
-                              review(
-                                await service.call({
-                                  op: 'application',
-                                  id: r.id,
-                                }),
-                              );
-                              note('');
-                            } catch (e) {
-                              fail(e.message);
-                            }
-                          }}
-                        >
-                          Review {r.name}
-                        </button>
-                      ) : (
-                        r.detail || '—'
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p>No records in this section.</p>
-        ))}
-      {selected && (
-        <section className="formcard">
-          <h3>{selected.name}</h3>
-          <p>Status · {selected.status}</p>
-          <dl>
-            {Object.entries(selected.review || {}).map(([key, value]) => (
-              <React.Fragment key={key}>
-                <dt>{key}</dt>
-                <dd>
-                  {['insurance', 'registration', 'licenseFile'].includes(
-                    key,
-                  ) ? (
+  function related(area, items) {
+    if (!items?.length) return <p className="ops-muted">None recorded.</p>;
+    return items.map((item) => (
+      <button
+        className="ops-link"
+        key={item.id}
+        onClick={() => go(area, "all", item.id)}
+      >
+        {item.name} {item.date && " · " + display(item.date)}
+      </button>
+    ));
+  }
+  function details() {
+    const app =
+      section === "Applications"
+        ? record
+        : data.Applications.find((r) => r.id === record.application);
+    const account = data.Settings.find(
+      (a) => a.id === (record.owner || record.id),
+    );
+    const driverInfo = data.Reliability.find((r) => r.id === record.id);
+    const documents = app?.documents || [];
+    return (
+      <article className="ops-detail" key={record.id}>
+        <button
+          className="ops-link"
+          onClick={() => {
+            set({ id: null, page });
+            T("");
+          }}
+        >
+          ← Back to {title(section)}
+        </button>
+        <h2>{record.name}</h2>
+        <Fields
+          record={record}
+          keys={[
+            ...fields.filter((k) => k !== "name"),
+            "profileStatus",
+            "roleLabel",
+            "address",
+            "city",
+            "licenseNumber",
+            "licenseState",
+            "insuranceCompany",
+            "registrationExpiry",
+            "notes",
+            "previousDecision",
+            "historyNote",
+            "verifiedVehicle",
+            "approvedCapabilities",
+            "declared",
+            "efficiency",
+            "description",
+            "priority",
+            "category",
+            "preferences",
+            "reportedCompleted",
+            "approved",
+            "licenseStatus",
+            "insuranceStatus",
+            "restriction",
+            "score",
+            "winningBid",
+            "cancelReason",
+            "receipt",
+            "deduction",
+            "settlement",
+            "timeline",
+            "bids",
+          ].filter((k, i, all) => all.indexOf(k) === i)}
+        />
+        {app && ["Applications", "Drivers", "Vehicles"].includes(section) && (
+          <>
+            <h3>Credentials and documents</h3>
+            {documents.length ? (
+              documents.map((f) => (
+                <div className="ops-item" key={f.key}>
+                  <span>
+                    {f.label} · {f.status}
+                  </span>
+                  {f.available ? (
                     <button
-                      onClick={async () => {
-                        try {
-                          const url = await service.download(value);
-                          const a = document.createElement('a');
-                          a.href = url;
-                          a.download = key + '.' + value.split('.').pop();
-                          a.click();
-                          setTimeout(() => URL.revokeObjectURL(url), 60000);
-                        } catch (e) {
-                          fail(e.message);
-                        }
-                      }}
+                      disabled={busy}
+                      onClick={() => documentFile(app.id, f.key)}
                     >
-                      Download document
+                      Download
                     </button>
                   ) : (
-                    value
+                    <small>Private file unavailable</small>
                   )}
-                </dd>
-              </React.Fragment>
-            ))}
-          </dl>
-          {selected.status === 'submitted' && (
-            <>
-              <label>
-                Requested changes
-                <textarea
-                  value={reason}
-                  maxLength={350}
-                  onChange={(e) => note(e.target.value)}
-                />
-              </label>
-              <p>Confirm your review decision for this applicant.</p>
-              <button disabled={busy} onClick={() => decide('approved')}>
-                Confirm approval
-              </button>{' '}
-              <button
-                disabled={busy || !reason.trim()}
-                onClick={() => decide('needs_changes')}
-              >
-                Request changes
+                </div>
+              ))
+            ) : (
+              <p>No documents on file.</p>
+            )}
+            {section !== "Applications" && (
+              <button onClick={() => go("Applications", "all", app.id)}>
+                Review application
               </button>
-            </>
-          )}{' '}
-          <button className="secondary" onClick={() => review(null)}>
-            Close review
+            )}
+            <h3>Review history</h3>
+            {app.history?.length ? (
+              app.history.map((h, i) => (
+                <p key={i}>
+                  {display(h.date)} · {title(h.decision)} {h.note}
+                </p>
+              ))
+            ) : (
+              <p>
+                {app.previousDecision
+                  ? display(app.previousDecision)
+                  : "No dated decisions recorded."}
+              </p>
+            )}
+          </>
+        )}
+        {section === "Rides" && (
+          <>
+            <h3>Recorded events</h3>
+            {events.length ? (
+              events.map((v, i) => (
+                <p key={i}>
+                  {display(v.time)} · {v.event}
+                </p>
+              ))
+            ) : (
+              <p>No additional events recorded.</p>
+            )}
+          </>
+        )}
+        {section === "Drivers" && (
+          <>
+            <h3>Vehicles</h3>
+            {related(
+              "Vehicles",
+              data.Vehicles.filter((v) => v.owner === record.id),
+            )}
+            <h3>Reliability</h3>
+            {driverInfo && (
+              <Fields
+                record={driverInfo}
+                keys={[
+                  "awarded",
+                  "completed",
+                  "rate",
+                  "cancellations",
+                  "rating",
+                  "restriction",
+                ]}
+              />
+            )}
+          </>
+        )}
+        {["Drivers", "Riders", "Settings"].includes(section) && (
+          <>
+            <h3>Ride and settlement history</h3>
+            {related(
+              "Rides",
+              data.Rides.filter((r) => record.history?.includes(r.id)),
+            )}
+            <h3>Support history</h3>
+            {related(
+              "Support",
+              data.Support.filter((r) => record.support?.includes(r.id)),
+            )}
+          </>
+        )}
+        {section === "Reliability" && (
+          <button onClick={() => go("Drivers", "all", record.id)}>
+            Open driver profile
           </button>
-        </section>
-      )}
-    </>
+        )}
+        {canDesignate &&
+          account?.auth &&
+          !account.fixture &&
+          account.email &&
+          ["Drivers", "Riders", "Settings"].includes(section) && (
+            <>
+              <h3>Simulated ride access</h3>
+              {[
+                "rider",
+                ...(account.roles.includes("driver") ? ["driver"] : []),
+                "off",
+              ].map((role) => (
+                <button
+                  disabled={busy}
+                  key={role}
+                  onClick={() =>
+                    action(
+                      {
+                        op: "designate",
+                        fields: { email: account.email },
+                        role,
+                      },
+                      "Simulation access updated.",
+                    )
+                  }
+                >
+                  {role === "off"
+                    ? "Remove access"
+                    : "Enable " + role + " testing"}
+                </button>
+              ))}
+            </>
+          )}
+        {(section === "Applications" ||
+          (["Support", "Incidents"].includes(section) &&
+            !["closed", "resolved"].includes(record.status))) && (
+          <>
+            <h3>
+              {section === "Applications"
+                ? "Administrative review"
+                : "Case resolution"}
+            </h3>
+            <label>
+              Administrative note
+              <textarea
+                maxLength="1000"
+                value={note}
+                onChange={(e) => N(e.target.value)}
+              />
+            </label>
+            {(section === "Applications"
+              ? [
+                  ...(awaiting(record)
+                    ? ["approved", "rejected", "needs_changes"]
+                    : []),
+                  ...(["approved", "active"].includes(record.status)
+                    ? ["suspended"]
+                    : []),
+                  ...(record.status === "suspended" && record.canReinstate
+                    ? ["reinstate"]
+                    : []),
+                  "note",
+                ]
+              : ["resolved"]
+            ).map((d) => (
+              <button
+                key={d}
+                disabled={busy || (d !== "approved" && !note.trim())}
+                onClick={() => C(d)}
+              >
+                {
+                  {
+                    approved: "Approve",
+                    rejected: "Reject",
+                    needs_changes: "Request corrections",
+                    note: "Save note",
+                    suspended: "Suspend driver",
+                    reinstate: "Restore previous approval",
+                    resolved: "Resolve case",
+                  }[d]
+                }
+              </button>
+            ))}
+            {confirm && (
+              <div className="ops-item">
+                <strong>
+                  Confirm {title(confirm).toLowerCase()} for {record.name}?
+                </strong>
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    action(
+                      {
+                        op: "operationsDecision",
+                        area: section,
+                        id: record.id,
+                        decision: confirm,
+                        note,
+                        expectedStatus: record.status,
+                      },
+                      "Saved successfully.",
+                    )
+                  }
+                >
+                  Confirm
+                </button>
+                <button onClick={() => C("")}>Cancel</button>
+              </div>
+            )}
+          </>
+        )}
+        {notice && <p role="status">{notice}</p>}
+        <small>Record reference · {record.reference || record.id}</small>
+      </article>
+    );
+  }
+  return (
+    <div className="ops-shell">
+      <aside className={mobile ? "ops-side expanded" : "ops-side"}>
+        <a className="ops-brand" href="/">
+          <img src="/images/anyryde.png" alt="" />
+          AnyRyde
+        </a>
+        <nav aria-label="Administration">
+          {sections.map((s) => (
+            <button
+              key={s}
+              aria-current={s === section ? "page" : undefined}
+              onClick={() => go(s)}
+            >
+              {title(s)}
+            </button>
+          ))}
+        </nav>
+      </aside>
+      <div className="ops-main">
+        <header className="ops-head">
+          <button
+            className="ops-menu"
+            aria-expanded={mobile}
+            onClick={() => M(!mobile)}
+          >
+            Menu
+          </button>
+          <strong>Administration</strong>
+          <details>
+            <summary>
+              {service.auth.currentUser?.email || "Administrator"}
+            </summary>
+            <button onClick={() => signOut(service.auth)}>Sign out</button>
+          </details>
+        </header>
+        <main>
+          <div className="ops-heading">
+            <h1>{title(section)}</h1>
+            <button onClick={() => F((n) => n + 1)}>Refresh</button>
+          </div>
+          {error && <p role="alert">{error}</p>}
+          {!data && !error && <p role="status">Loading operations…</p>}
+          {data &&
+            (record ? (
+              details()
+            ) : section === "Overview" ? (
+              <>
+                <div className="ops-metrics">
+                  {metrics.map(([name, s, f, test]) => (
+                    <button key={name} onClick={() => go(s, f)}>
+                      <span>{name}</span>
+                      <strong>{data[s].filter(test).length}</strong>
+                    </button>
+                  ))}
+                </div>
+                <h2>Needs attention</h2>
+                {related(
+                  "Applications",
+                  data.Applications.filter(awaiting).slice(0, 5),
+                )}
+                {related(
+                  "Support",
+                  data.Support.filter(metrics[10][3]).slice(0, 5),
+                )}
+                <h2>Recent activity</h2>
+                {[
+                  ...data.Rides.map((r) => ({ ...r, area: "Rides" })),
+                  ...data.Applications.map((r) => ({
+                    ...r,
+                    area: "Applications",
+                  })),
+                ]
+                  .filter((r) => r.date)
+                  .sort((a, b) => b.date.localeCompare(a.date))
+                  .slice(0, 6)
+                  .map((r) => (
+                    <button
+                      className="ops-item"
+                      key={r.area + r.id}
+                      onClick={() => go(r.area, "all", r.id)}
+                    >
+                      {r.name}
+                      <small>
+                        {display(r.date)} · {title(r.status)}
+                      </small>
+                    </button>
+                  ))}
+              </>
+            ) : section === "Pricing" ? (
+              <>
+                <h2>Active simulated ride policy</h2>
+                {pricing.map(([k, v]) => (
+                  <div className="ops-item" key={k}>
+                    <strong>{k}</strong>
+                    <span>{v}</span>
+                  </div>
+                ))}
+                <h2>Historical pricing settings</h2>
+                <p>
+                  These records do not control the authoritative simulated fare.
+                </p>
+                {data.Pricing.length ? (
+                  data.Pricing.map((r, i) => (
+                    <Fields key={i} record={r} keys={Object.keys(r)} />
+                  ))
+                ) : (
+                  <p>No historical fare settings recorded.</p>
+                )}
+              </>
+            ) : (
+              <>
+                <div className="ops-tools">
+                  <label>
+                    Search
+                    <input
+                      placeholder="Name, email or reference"
+                      value={search}
+                      onChange={(e) => set({ search: e.target.value })}
+                    />
+                  </label>
+                  <label>
+                    Filter
+                    <select
+                      value={filter}
+                      onChange={(e) => set({ filter: e.target.value })}
+                    >
+                      <option value="all">All records</option>
+                      {metrics
+                        .filter((m) => m[1] === section && m[2] !== "all")
+                        .map((m) => (
+                          <option key={m[2]} value={m[2]}>
+                            {m[0]}
+                          </option>
+                        ))}
+                      {statuses
+                        .filter(
+                          (s) =>
+                            !metrics.some(
+                              (m) => m[1] === section && m[2] === s,
+                            ),
+                        )
+                        .map((s) => (
+                          <option key={s} value={s}>
+                            {title(s)}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  {section === "Rides" && (
+                    <>
+                      {["from", "to"].map((k) => (
+                        <label key={k}>
+                          {title(k)}
+                          <input
+                            type="date"
+                            value={view[k]}
+                            onChange={(e) => set({ [k]: e.target.value })}
+                          />
+                        </label>
+                      ))}
+                      {["rider", "driver"].map((k) => (
+                        <label key={k}>
+                          {title(k)}
+                          <select
+                            value={view[k]}
+                            onChange={(e) => set({ [k]: e.target.value })}
+                          >
+                            <option value="">All</option>
+                            {[...new Set(records.map((r) => r[k]))].map((v) => (
+                              <option key={v}>{v}</option>
+                            ))}
+                          </select>
+                        </label>
+                      ))}
+                    </>
+                  )}
+                </div>
+                <p>
+                  {rows.length} {rows.length === 1 ? "record" : "records"}
+                </p>
+                {rows.length ? (
+                  <div className="ops-table">
+                    <table>
+                      <thead>
+                        <tr>
+                          {fields.map((k) => (
+                            <th key={k}>
+                              {k === "name" && section === "Rides"
+                                ? "Route"
+                                : title(k)}
+                            </th>
+                          ))}
+                          <th>Action</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows
+                          .slice(current * size, (current + 1) * size)
+                          .map((r) => (
+                            <tr key={r.id}>
+                              {fields.map((k) => (
+                                <td key={k}>{display(r[k], k)}</td>
+                              ))}
+                              <td>
+                                <button onClick={() => open(r)}>
+                                  {section === "Applications"
+                                    ? "Review"
+                                    : "Open"}
+                                </button>
+                              </td>
+                            </tr>
+                          ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <p className="ops-empty">
+                    {records.length
+                      ? "No records match these filters."
+                      : "No " +
+                        title(section).toLowerCase() +
+                        " records available."}
+                  </p>
+                )}
+                {last > 0 && (
+                  <div className="ops-pages">
+                    <button
+                      disabled={!current}
+                      onClick={() => set({ page: current - 1 })}
+                    >
+                      Previous
+                    </button>
+                    <span>
+                      Page {current + 1} of {last + 1}
+                    </span>
+                    <button
+                      disabled={current === last}
+                      onClick={() => set({ page: current + 1 })}
+                    >
+                      Next
+                    </button>
+                  </div>
+                )}
+              </>
+            ))}
+        </main>
+      </div>
+    </div>
   );
 }

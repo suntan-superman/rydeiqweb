@@ -110,6 +110,7 @@ function Frame() {
     set(false);
     window.scrollTo(0, 0);
   }, [pathname]);
+  if (['/admin','/admin-dashboard'].includes(pathname.replace(/\/$/, ''))) return <Outlet context={session} />;
   return (
     <div className="arweb">
       <SeoMetadata />
