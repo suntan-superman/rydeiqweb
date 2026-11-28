@@ -84,17 +84,19 @@ function validate(role, fields, uid) {
   }
 }
 function legacy(d) {
-  const p = d.personalInfo || {},
-    v = d.vehicleInfo || d.vehicle_info || {};
+  const p = {...d.personal_info,...d.personalInfo},
+    v = {...d.vehicle,...d.vehicle_info,...d.vehicleInfo};
   return Object.fromEntries(
     Object.entries({
       name:
-        d.displayName ||
+        d.displayName || d.name ||
         p.fullName ||
         [p.firstName || d.firstName, p.lastName || d.lastName]
           .filter(Boolean)
           .join(' '),
-      phone: d.contactPhone || d.phoneNumber || p.phoneNumber || p.phone,
+      phone: d.contactPhone || d.phoneNumber || d.phone || p.phoneNumber || p.phone,
+      seats:v.numberOfSeats||v.seats, fuel:v.fuel||v.powertrain, insuranceExpiry:v.insuranceExpiration,
+      preferences:typeof d.preferences==='string'?d.preferences:d.preferences?.preferences,
       year: v.year,
       make: v.make,
       model: v.model,
@@ -128,6 +130,7 @@ async function handle(
   const { op, role, fields = {}, step = 0, revision = 0, area, id, decision, reason } = input || {};
   if (!context.auth) fail('unauthenticated', 'Sign in first.');
   const uid = context.auth.uid;
+  if (op === 'personalRecords') return require('./mobilePersonal').personalRequest(input,context.auth);
   const workspace = await testWorkspace(context.auth, false);
   if (['operations','operationsFile','operationsDecision','operationsRideHistory'].includes(op)) return require('./adminOperations').handle(input, context, workspace);
   const { profileDb: db, db: rideDb, local, role: testRole, fixtureRole } = workspace;
@@ -264,9 +267,13 @@ async function handle(
     !['load', 'save', 'submit','profile','vehicleChange'].includes(op)
   )
     fail('invalid-argument', 'Unknown workflow');
-  const ref = db
-    .collection(role === 'driver' ? 'driverApplications' : 'users')
-    .doc(uid);
+  const primary = role === 'driver' ? 'driverApplications' : 'users';
+  const fallback = role === 'driver' ? 'drivers' : 'riders';
+  const { linkedProfile } = require('./mobilePersonal');
+  const [profile, secondary] = await Promise.all([linkedProfile(db, primary, uid, context.auth.token), linkedProfile(db, fallback, uid, context.auth.token)]);
+  const ref = profile.exists || !secondary.exists ? profile.ref : secondary.ref;
+  const linkPending = !profile.exists && !secondary.exists && !!(profile.linkPending || secondary.linkPending);
+  if(linkPending && op!=='load') fail('failed-precondition','A historical profile has a matching email but no verified account ID. Contact support to confirm the link.');
   const unpack = (d) => ({
     fields: { ...legacy(d), ...d.webApplication?.fields },
     ...(role==='driver'?{pendingVehicle:d.pendingVehicle?.fields||null,vehicleRevision:d.pendingVehicle?.revision||0}:{}),
@@ -276,10 +283,27 @@ async function handle(
     status: d.webApplication?.status || legacyStatus(d, role),
   });
   if (op === 'load') {
-    const record=(await ref.get()).data() || {}, result=unpack(record);
+    const record={...secondary.data(),...profile.data()}, result=unpack(record);
+    result.profileLinkPending=linkPending;
+    result.fields.name ||= context.auth.token.name || '';
+    const preferences=record.preferences || {};
+    result.savedSettings=Object.fromEntries(['home','work','updates','notices','efficiency','price','wearCentsPerMile'].filter(k=>['string','number','boolean'].includes(typeof preferences[k])).map(k=>[k,preferences[k]]));
     result.simulationEnabled = local || testRole === role;
     if(role==='driver'){
-      const vehicle=record.vehicle_info||record.vehicleInfo||{};
+      const vehicle={...record.vehicle,...record.vehicle_info,...record.vehicleInfo};
+      const trusted=await db.doc('driverDiscovery/'+uid).get();
+      const docs={...record.document_upload,...record.documents};
+      const outstanding=[];
+      if(!['approved','active'].includes(result.status))outstanding.push('Application approval');
+      if(!trusted.get('vehicleId'))outstanding.push('Verified dispatch vehicle');
+      if(trusted.get('eligible')!==true)outstanding.push('Dispatch eligibility confirmation');
+      for(const [label,field,matcher] of [['License','licenseExpiry',/license/i],['Insurance','insuranceExpiry',/insurance/i]]){
+        const expiry=result.fields[field];
+        if(expiry && String(expiry).slice(0,10)<new Date().toISOString().slice(0,10))outstanding.push(label+' renewal');
+        if(!expiry&&!Object.entries(docs).some(([k,v])=>matcher.test(k)&&v?.verified===true))outstanding.push(label+' verification not recorded');
+      }
+      result.outstanding=outstanding;
+      result.verifiedVehicle=trusted.get('vehicleId')||null;
       const project=process.env.GCLOUD_PROJECT;
       result.vehiclePhotos=(Array.isArray(vehicle.photos)?vehicle.photos:[]).filter(value=>{
         try{const u=new URL(value);return u.protocol==='https:'&&u.hostname==='firebasestorage.googleapis.com'&&[project+'.appspot.com',project+'.firebasestorage.app'].some(bucket=>u.pathname.startsWith('/v0/b/'+bucket+'/o/'));}catch{return false;}
