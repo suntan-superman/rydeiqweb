@@ -16,11 +16,12 @@ const admin = require('firebase-admin');
 const readline = require('readline');
 
 // Initialize Firebase Admin
-const serviceAccount = require('../serviceAccountKey.json');
-
-admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount)
-});
+const projectId = process.env.GCLOUD_PROJECT;
+if (projectId !== 'ryde-9d4bf' && !(projectId === 'demo-anyryde-ar01' && process.env.FIRESTORE_EMULATOR_HOST === '127.0.0.1:18280')) {
+  throw new Error('Set GCLOUD_PROJECT explicitly to the intended AnyRyde project.');
+}
+if (projectId !== 'demo-anyryde-ar01') throw new Error('Migration and seed tools require the local demo emulator.');
+admin.initializeApp({ projectId, credential: admin.credential.applicationDefault() });
 
 const db = admin.firestore();
 

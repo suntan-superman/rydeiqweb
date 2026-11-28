@@ -36,6 +36,7 @@ const StripePaymentForm = ({ rideData, onPaymentSuccess, onPaymentError, onCance
   useEffect(() => {
     const createPaymentIntent = async () => {
       try {
+        if (functions.app.options.projectId !== 'demo-anyryde-ar02') throw new Error('Live payments are disabled. Use the local simulated ride flow.');
         const createPaymentIntentFn = httpsCallable(functions, 'createPaymentIntent');
         const result = await createPaymentIntentFn({
           amount,
@@ -80,6 +81,7 @@ const StripePaymentForm = ({ rideData, onPaymentSuccess, onPaymentError, onCance
 
     try {
       // Confirm payment with Stripe
+      if (functions.app.options.projectId !== 'demo-anyryde-ar02') throw new Error('Live payments are disabled. Use the local simulated ride flow.');
       const { error, paymentIntent: confirmedPaymentIntent } = await stripe.confirmPayment({
         elements,
         confirmParams: {

@@ -1,3 +1,4 @@
+import { externalFareComparisonEnabled } from '../../config/marketplaceFlags';
 /* eslint-disable */
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -96,12 +97,12 @@ const Header = () => {
                 >
                   Home
                 </Link>
-                <Link
+                {externalFareComparisonEnabled && <Link
                   to="/compare"
                   className="text-gray-700 hover:text-primary-600 transition-colors duration-200"
                 >
                   Compare Rides
-                </Link>
+                </Link>}
                 <Link
                   to="/about"
                   className="text-gray-700 hover:text-primary-600 transition-colors duration-200"
@@ -229,13 +230,13 @@ const Header = () => {
                   >
                     Home
                   </Link>
-                  <Link
+                  {externalFareComparisonEnabled && <Link
                     to="/compare"
                     className="px-3 py-2 text-gray-700 hover:text-primary-600 hover:bg-gray-50 rounded-md"
                     onClick={toggleMenu}
                   >
                     Compare Rides
-                  </Link>
+                  </Link>}
                   <Link
                     to="/about"
                     className="px-3 py-2 text-gray-700 hover:text-primary-600 hover:bg-gray-50 rounded-md"

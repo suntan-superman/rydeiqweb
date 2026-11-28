@@ -51,3 +51,21 @@ combined-users-drivers-*.csv
 
 # Local Netlify folder
 .netlify
+
+# Restricted local inputs and generated exports
+.env
+.env.*
+!.env.example
+*[Ss]ervice[Aa]ccount*.json
+*service-account*.json
+client_secret*.json
+*.pem
+*-export-*.csv
+*-export-*.xlsx
+combined-users-drivers-*
+all_testers_export.csv
+personnel/
+RydeIQ Test Drivers.txt
+AnyRyde Specs and Users.txt
+AnyRyde Email Addresses.txt
+*-debug.log

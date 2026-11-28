@@ -8,6 +8,7 @@ import ErrorBoundary from './components/common/ErrorBoundary';
 import { RideProvider } from './contexts/RideContext';
 import { DriverOnboardingProvider } from './contexts/DriverOnboardingContext';
 import { isAdmin, getRedirectPath } from './services/authService';
+import { externalFareComparisonEnabled, legacyPressReleaseEnabled } from './config/marketplaceFlags';
 import MainLayout from './layouts/MainLayout';
 import LoadingSpinner from './components/common/LoadingSpinner';
 import './App.css';
@@ -167,14 +168,15 @@ const ComparePageOld = () => {
   );
 };
 
-function App() {
+function App({embedded=false}) {
+  const RouterRoot = embedded ? React.Fragment : Router;
   return (
     <ErrorBoundary>
       <QueryClientProvider client={queryClient}>
         <AuthProvider>
           <RideProvider>
             <DriverOnboardingProvider>
-              <Router>
+              <RouterRoot>
                 <div className="App">
                 <Suspense fallback={<PageLoader />}>
                 <Routes>
@@ -184,8 +186,8 @@ function App() {
                     <Route path="about" element={<AboutPage />} />
                     <Route path="contact" element={<ContactPage />} />
                     <Route path="careers" element={<CareersPage />} />
-                    <Route path="press" element={<PressPage />} />
-                    <Route path="compare" element={<ComparePage />} />
+                    <Route path="press" element={legacyPressReleaseEnabled ? <PressPage /> : <Navigate replace to="/contact" />} />
+                    <Route path="compare" element={externalFareComparisonEnabled ? <ComparePage /> : <Navigate replace to="/about" />} />
                     <Route path="privacy" element={<PrivacyPolicyPage />} />
                     <Route path="terms" element={<TermsOfServicePage />} />
                     <Route path="cookies" element={<CookiePolicyPage />} />
@@ -248,7 +250,7 @@ function App() {
                       path="medical-portal" 
                       element={
                         <ProtectedRoute>
-                          <MedicalPortalPage />
+                          <Navigate replace to="/dashboard" />
                         </ProtectedRoute>
                       } 
                     />
@@ -421,7 +423,7 @@ function App() {
                 />
                 </Suspense>
                 </div>
-              </Router>
+              </RouterRoot>
             </DriverOnboardingProvider>
           </RideProvider>
         </AuthProvider>

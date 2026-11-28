@@ -263,7 +263,7 @@ const ContactPage = () => {
                     </svg>
                   </summary>
                   <div className="p-4 text-gray-600">
-                    Drivers can set their own prices through competitive bidding, earning 80-90% vs. 40-50% with competitors. Riders benefit from no surge pricing and driver choice.
+                    Drivers propose a fare for the request. Riders can review the offers and choose a driver.
                   </div>
                 </details>
 

@@ -85,21 +85,21 @@ const HomePage = () => {
               onClick={isSuperUser ? handleSuperUserActivation : undefined}
               title={isSuperUser ? "Super User: Click to access admin functions" : undefined}
             >
-              Smart Ride Comparisons
-              <span className="block text-primary-600">Save Money Every Trip</span>
+              AnyRyde in Bakersfield
+              <span className="block text-primary-600">Choose a driver offer</span>
             </h1>
             <p className="text-xl text-gray-600 mb-8 max-w-3xl mx-auto">
-              Compare prices from Uber, Lyft, and local providers in real-time. 
-              Find the best deal for your journey and save money on every ride.
+              AnyRyde is preparing a local driver-bidding pilot.
+              Drivers propose fares and riders decide which offer to accept.
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
               <Button
-                onClick={() => window.location.href = '/compare'}
+                onClick={() => window.location.href = '/about'}
                 variant="primary"
                 size="large"
                 className="w-full sm:w-auto"
               >
-                Compare Rides Now
+                How AnyRyde Works
               </Button>
               <Button
                 onClick={() => window.location.href = '/register'}
@@ -134,9 +134,9 @@ const HomePage = () => {
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
                 </svg>
               </div>
-              <h3 className="text-xl font-semibold text-gray-900 mb-2">Save Money</h3>
+              <h3 className="text-xl font-semibold text-gray-900 mb-2">Driver Offers</h3>
               <p className="text-gray-600">
-                Compare prices across all major ride-sharing platforms and local providers to find the best deal.
+                Review the fares drivers offer for your request.
               </p>
             </div>
 
@@ -149,7 +149,7 @@ const HomePage = () => {
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-2">Real-Time Updates</h3>
               <p className="text-gray-600">
-                Get live pricing and availability updates from all providers to make informed decisions.
+                Follow responses to your request as drivers submit offers.
               </p>
             </div>
 
@@ -162,7 +162,7 @@ const HomePage = () => {
               </div>
               <h3 className="text-xl font-semibold text-gray-900 mb-2">Smart Analytics</h3>
               <p className="text-gray-600">
-                Track your savings over time and discover patterns in your travel habits.
+                Review your trip history and past fares.
               </p>
             </div>
           </div>
@@ -217,44 +217,14 @@ const HomePage = () => {
         </div>
       </section>
 
-      {/* Statistics Section */}
-      <section className="py-16 px-4 sm:px-6 lg:px-8 bg-white">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
-              Trusted by Smart Travelers
-            </h2>
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
-            <div className="text-center">
-              <div className="text-4xl font-bold text-primary-600 mb-2">50K+</div>
-              <div className="text-gray-600">Happy Users</div>
-            </div>
-            <div className="text-center">
-              <div className="text-4xl font-bold text-primary-600 mb-2">$2M+</div>
-              <div className="text-gray-600">Money Saved</div>
-            </div>
-            <div className="text-center">
-              <div className="text-4xl font-bold text-primary-600 mb-2">1M+</div>
-              <div className="text-gray-600">Rides Compared</div>
-            </div>
-            <div className="text-center">
-              <div className="text-4xl font-bold text-primary-600 mb-2">4.8★</div>
-              <div className="text-gray-600">User Rating</div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* Final CTA */}
       <section className="py-16 px-4 sm:px-6 lg:px-8 bg-gradient-primary text-white">
         <div className="max-w-7xl mx-auto text-center">
           <h2 className="text-3xl md:text-4xl font-bold mb-4">
-            Ready to Save on Your Next Ride?
+            Interested in the Bakersfield pilot?
           </h2>
           <p className="text-xl mb-8 opacity-90">
-            Join thousands of smart travelers who use AnyRyde to save money on every trip.
+            Contact the team for information about local availability.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <Button
@@ -266,7 +236,7 @@ const HomePage = () => {
               Get Started Free
             </Button>
             <Button
-              onClick={() => window.location.href = '/compare'}
+              onClick={() => window.location.href = '/about'}
               variant="outline"
               size="large"
               className="w-full sm:w-auto border-white text-white hover:bg-white hover:text-primary-600"

@@ -193,24 +193,9 @@ node scripts/listUsersTable.js
 
 ## 🚀 Setup
 
-### Prerequisites
+### Operator authentication
 
-Make sure you have:
-1. ✅ Firebase Admin SDK installed
-2. ✅ `serviceAccountKey.json` in root directory
-3. ✅ Node.js installed
-
-### Installation
-
-If `firebase-admin` is not installed:
-```bash
-yarn add firebase-admin --dev
-```
-
-Or globally:
-```bash
-npm install -g firebase-admin
-```
+Run `yarn install --frozen-lockfile` from the web app directory. Use short-lived Application Default Credentials from the approved operator identity. Set `GCLOUD_PROJECT` explicitly. Local fixture work requires `demo-anyryde-ar01` and `FIRESTORE_EMULATOR_HOST=127.0.0.1:18280`. Reports for `ryde-9d4bf` can include private records and require separate operational authorization. Save any authorized export in restricted storage.
 
 ---
 
@@ -295,7 +280,7 @@ John,Doe,john@example.com,Driver,driver,✓,✓,✓,1/15/2024,sedan,2022 Silver 
 **Important**: These scripts have full admin access to your database.
 
 ### Best Practices:
-1. ✅ Keep `serviceAccountKey.json` secure and private
+1. Use an approved operator identity and keep report output private.
 2. ✅ Never commit to version control (already in `.gitignore`)
 3. ✅ Only run on trusted machines
 4. ✅ Limit access to authorized personnel only
@@ -348,20 +333,9 @@ node scripts/listUsers.js
 
 ## 🆘 Troubleshooting
 
-### Error: "Cannot find module 'firebase-admin'"
-```bash
-yarn add firebase-admin --dev
-```
+### Dependencies or permission denied
 
-### Error: "serviceAccountKey.json not found"
-- Make sure the file exists in the root directory
-- Check the path in the script
-- Verify file permissions
-
-### Error: "Permission denied"
-- Check Firebase Admin SDK permissions
-- Verify serviceAccountKey.json is valid
-- Ensure Firestore rules allow admin access
+Run `yarn install --frozen-lockfile` from the web app directory. Confirm the selected project and the identity supplying ADC. Admin SDK access uses IAM.
 
 ### No users showing
 - Check Firestore database name

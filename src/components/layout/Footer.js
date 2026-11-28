@@ -1,3 +1,4 @@
+import { legacyPressReleaseEnabled } from '../../config/marketplaceFlags';
 /* eslint-disable */
 import React from 'react';
 import { Link } from 'react-router-dom';
@@ -17,8 +18,7 @@ const Footer = () => {
               <span className="text-xl font-bold">AnyRyde</span>
             </div>
             <p className="text-gray-400 text-sm">
-              Compare ride prices, save money, and make smarter travel decisions. 
-              The easiest way to find the best ride for your journey.
+              AnyRyde is developing a Bakersfield marketplace where drivers can bid on ride requests.
             </p>
             <div className="flex space-x-4">
               <a
@@ -90,14 +90,14 @@ const Footer = () => {
                   Careers
                 </Link>
               </li>
-              <li>
+              {legacyPressReleaseEnabled && <li>
                 <Link
                   to="/press"
                   className="text-gray-400 hover:text-primary-400 transition-colors"
                 >
                   Press
                 </Link>
-              </li>
+              </li>}
             </ul>
           </div>
 

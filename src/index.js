@@ -1,12 +1,8 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
-import App from './App';
 import reportWebVitals from './reportWebVitals';
-import { initializeEnvValidation } from './utils/validateEnv';
-
-// Validate environment variables at startup
-initializeEnvValidation();
+import App from './web/Website';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(

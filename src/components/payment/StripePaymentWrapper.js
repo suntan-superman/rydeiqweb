@@ -43,6 +43,7 @@ const StripePaymentWrapper = ({ rideData, onPaymentSuccess, onPaymentError, onCa
         }
 
         // Create payment intent via Cloud Function
+        if (functions.app.options.projectId !== 'demo-anyryde-ar02') throw new Error('Live payments are disabled. Use the local simulated ride flow.');
         const createPaymentIntentFn = httpsCallable(functions, 'createPaymentIntent');
         const result = await createPaymentIntentFn({
           amount: rideData.amount,

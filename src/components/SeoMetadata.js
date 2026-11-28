@@ -3,6 +3,14 @@ import { useLocation } from 'react-router-dom';
 
 const ORIGIN = 'https://anyryde.com';
 const publicPages = {
+  '/how-it-works': ['How It Works | AnyRyde', 'Explore how it works for the AnyRyde Bakersfield pilot.'],
+  '/for-riders': ['For Riders | AnyRyde', 'Explore for riders for the AnyRyde Bakersfield pilot.'],
+  '/for-drivers': ['For Drivers | AnyRyde', 'Explore for drivers for the AnyRyde Bakersfield pilot.'],
+  '/business-solutions': ['Business Solutions | AnyRyde', 'Explore business solutions for the AnyRyde Bakersfield pilot.'],
+  '/safety': ['Safety | AnyRyde', 'Explore safety for the AnyRyde Bakersfield pilot.'],
+  '/support': ['Support | AnyRyde', 'Explore support for the AnyRyde Bakersfield pilot.'],
+  '/get-started': ['Get Started | AnyRyde', 'Explore get started for the AnyRyde Bakersfield pilot.'],
+
   '/': [
     'AnyRyde | A Fairer, More Transparent Ride Marketplace',
     'Explore AnyRyde, a ride marketplace designed to give riders clear choices and drivers more control through competitive ride bidding.',

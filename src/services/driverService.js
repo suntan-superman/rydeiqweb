@@ -201,16 +201,16 @@ export const uploadDriverDocument = async (userId, documentType, file) => {
     const fileName = `${documentType}.${fileExtension}`;
     const storageRef = ref(storage, `drivers/${userId}/documents/${fileName}`);
     
-    console.log('Storage reference created:', storageRef.fullPath);
+
     
     // Upload file
     console.log('Starting file upload...');
     const snapshot = await uploadBytes(storageRef, file);
-    console.log('File upload completed:', snapshot);
+
     
     console.log('Getting download URL...');
     const downloadURL = await getDownloadURL(snapshot.ref);
-    console.log('Download URL obtained:', downloadURL);
+
     
     // Update driver document info in Firestore
     const documentData = {

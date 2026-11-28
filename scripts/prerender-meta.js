@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.resolve(__dirname, '..');
-const build = path.join(root, 'build');
+const build = path.resolve(root, process.env.BUILD_PATH || 'build');
 const ORIGIN = 'https://anyryde.com';
 
 const source = fs.readFileSync(path.join(root, 'src', 'components', 'SeoMetadata.js'), 'utf8');

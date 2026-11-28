@@ -173,11 +173,11 @@ const WelcomeScreen = () => {
             </div>
             <h3 className="text-xl font-semibold text-gray-900 mb-4">Fair Commission Rates</h3>
             <p className="text-gray-600 mb-4">
-              Keep 80-90% of your earnings with our low 10-20% commission rate
+              Review the proposed fare before submitting your bid.
             </p>
             <div className="bg-red-50 border border-red-200 rounded-lg p-3">
               <p className="text-sm text-red-700">
-                <span className="font-semibold">vs. Uber/Lyft:</span> 40-50% commission
+                Vehicle expenses affect the amount you earn from each trip.
               </p>
             </div>
           </div>

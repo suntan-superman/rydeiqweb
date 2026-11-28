@@ -1,0 +1,438 @@
+.arweb {
+  --ink: #112f31;
+  --teal: #006f67;
+  --paper: #fbfaf6;
+  color: var(--ink);
+  background: var(--paper);
+  font-family: 'DM Sans', Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  min-height: 100vh;
+}
+.arweb * {
+  box-sizing: border-box;
+}
+.arweb a {
+  color: inherit;
+}
+.arweb :focus-visible {
+  outline: 3px solid #ac511b;
+  outline-offset: 3px;
+}
+.arweb header {
+  border-bottom: 1px solid #cbd5ce;
+  background: #fff;
+}
+.bar,
+.arweb main,
+.arweb footer {
+  max-width: 1380px;
+  margin: auto;
+}
+.bar,
+.arweb footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px clamp(18px, 4vw, 66px);
+  gap: 20px;
+}
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 25px;
+  font-weight: 800;
+  letter-spacing: -1.4px;
+}
+.brand img {
+  width: 35px;
+  height: 35px;
+  border-radius: 9px;
+}
+.bar nav,
+.actions,
+.arweb footer div {
+  display: flex;
+  align-items: center;
+  gap: clamp(12px, 1.6vw, 24px);
+  flex-wrap: wrap;
+}
+.bar nav a {
+  font-size: 14px;
+  font-weight: 650;
+}
+.bar nav a.active,
+.arweb a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.arweb .btn,
+.workspace button {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  background: var(--ink);
+  color: #fff;
+  border: 1px solid var(--ink);
+  border-radius: 9px;
+  padding: 10px 18px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.arweb .btn.alt,
+.workspace .secondary {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid #8da49b;
+}
+.arweb button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.menu,
+.skip:not(:focus) {
+  display: none;
+}
+.arweb main {
+  padding: 0 clamp(18px, 4vw, 66px);
+}
+.hero {
+  display: grid;
+  grid-template-columns: 0.94fr 1.06fr;
+  gap: clamp(24px, 4vw, 72px);
+  align-items: center;
+  padding: clamp(32px, 5vw, 72px) 0;
+}
+.pilot {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid #a4c9b9;
+  background: #eef6ec;
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.pilot i {
+  width: 8px;
+  height: 8px;
+  background: var(--teal);
+  border-radius: 50%;
+}
+.hero h1,
+.intro h1 {
+  font-family: 'DM Sans', Arial, sans-serif;
+  font-size: clamp(58px, 7.2vw, 108px);
+  line-height: 0.97;
+  letter-spacing: -0.073em;
+  font-weight: 750;
+  margin: 24px 0;
+}
+.hero h1 em {
+  font-family: Georgia, serif;
+  font-weight: 400;
+  letter-spacing: -0.075em;
+  color: var(--teal);
+}
+.hero p,
+.intro p {
+  font-size: clamp(18px, 1.65vw, 24px);
+  line-height: 1.5;
+  max-width: 43ch;
+  color: #3e5756;
+}
+.actions {
+  margin: 26px 0;
+  gap: 12px;
+}
+.art {
+  position: relative;
+  margin: 0;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #f2d8a8;
+}
+.art img {
+  width: 100%;
+  height: clamp(320px, 35vw, 510px);
+  object-fit: cover;
+}
+.art figcaption {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  padding: 6px 10px;
+  background: #fbfaf6;
+  color: #173c39;
+  border-radius: 5px;
+  font: bold 10px monospace;
+  letter-spacing: 0.1em;
+}
+.art figcaption span {
+  margin-left: 8px;
+  color: #53645d;
+}
+.steps,
+.band,
+.intro,
+.workspace {
+  padding: 38px 0 50px;
+}
+.steps {
+  border-top: 1px solid #cbd5ce;
+}
+.sectionhead,
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.sectionhead span,
+.arweb small,
+.muted {
+  color: #526963;
+}
+.sectionhead h2,
+.band h2,
+.workspace h2 {
+  font-size: clamp(26px, 3vw, 43px);
+  letter-spacing: -0.055em;
+  font-weight: 700;
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 20px;
+}
+.cards article,
+.formcard,
+.metric {
+  background: #fff;
+  border: 1px solid #cdd8cf;
+  border-radius: 14px;
+  padding: clamp(18px, 2vw, 30px);
+}
+.stepnum {
+  font:
+    italic 27px Georgia,
+    serif;
+  color: var(--teal);
+}
+.cards h3,
+.workspace h3 {
+  font-size: 21px;
+  font-weight: 700;
+  margin: 8px 0;
+}
+.cards p,
+.band p {
+  color: #45605a;
+  line-height: 1.65;
+}
+.band {
+  background: #e8f2ea;
+  padding: clamp(24px, 4vw, 58px);
+  border-radius: 16px;
+  margin-bottom: 48px;
+}
+.band p {
+  max-width: 65ch;
+}
+.band a,
+.intro > a:not(.btn) {
+  display: inline-block;
+  margin-top: 16px;
+  text-decoration: underline;
+}
+.arweb footer {
+  border-top: 1px solid #cbd5ce;
+  flex-wrap: wrap;
+}
+.intro {
+  max-width: 900px;
+  padding: 64px 0;
+}
+.intro h1 {
+  font-size: clamp(48px, 6vw, 88px);
+}
+.intro .btn {
+  margin-top: 16px;
+}
+.workspace {
+  max-width: 1000px;
+  margin: auto;
+  min-height: 60vh;
+}
+.workspace h1 {
+  font-size: clamp(34px, 4vw, 56px);
+  font-weight: 750;
+  letter-spacing: -0.055em;
+}
+.workspace label {
+  display: grid;
+  gap: 5px;
+  font-size: 15px;
+  font-weight: 650;
+  margin: 14px 0;
+}
+.workspace input,
+.workspace select,
+.workspace textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #859d94;
+  border-radius: 6px;
+  background: #fff;
+  color: #173c39;
+  font: inherit;
+  min-height: 44px;
+}
+.workspace input[type='checkbox'] {
+  width: 20px;
+  min-height: 20px;
+}
+.workspace .actions {
+  margin-bottom: 0;
+}
+.workspace .tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 18px 0;
+}
+.tabs button {
+  background: white;
+  color: var(--ink);
+  padding: 6px 12px;
+  border-color: #a2b7ac;
+}
+.tabs button[aria-current='step'],
+.tabs button[aria-pressed='true'] {
+  background: var(--teal);
+  color: white;
+}
+.workspace .formcard {
+  max-width: 760px;
+}
+.workspace [role='alert'] {
+  color: #862c14;
+  background: #fff0e8;
+  padding: 10px;
+  border-radius: 6px;
+}
+.workspace dl {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) 2fr;
+  gap: 8px;
+}
+.workspace dd,
+.workspace article {
+  overflow-wrap: anywhere;
+}
+.workspace dt {
+  font-weight: bold;
+}
+.workspace table {
+  width: 100%;
+  text-align: left;
+}
+.workspace th,
+.workspace td {
+  padding: 10px;
+  border-bottom: 1px solid #cad6ce;
+}
+.tablewrap {
+  overflow: auto;
+}
+.workspace a {
+  text-decoration: underline;
+}
+.workspace .btn {
+  text-decoration: none;
+}
+.workspace button:hover,
+.arweb .btn:hover {
+  filter: brightness(1.16);
+}
+@media (max-width: 1023px) {
+  .bar {
+    flex-wrap: wrap;
+  }
+  .menu {
+    display: block;
+    border: 1px solid #91aaa1;
+    border-radius: 7px;
+    padding: 8px 15px;
+  }
+  .bar nav {
+    display: none;
+  }
+  .bar nav.open {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    width: 100%;
+    padding: 10px 0;
+  }
+  .bar nav a {
+    padding: 8px;
+  }
+  .hero {
+    gap: 20px;
+  }
+  .art img {
+    min-height: 320px;
+  }
+}
+@media (max-width: 700px) {
+  .hero,
+  .cards {
+    grid-template-columns: 1fr;
+  }
+  .hero {
+    padding-top: 32px;
+  }
+  .hero h1 {
+    margin: 18px 0;
+  }
+  .hero p {
+    max-width: 32ch;
+  }
+  .art img {
+    min-height: 0;
+    height: 245px;
+  }
+  .hero .actions {
+    margin-bottom: 6px;
+  }
+  .steps,
+  .workspace {
+    padding: 25px 0;
+  }
+  .sectionhead span {
+    display: none;
+  }
+  .intro {
+    padding: 38px 0;
+  }
+  .arweb footer {
+    align-items: flex-start;
+  }
+  .cards {
+    gap: 10px;
+  }
+  .cards article {
+    padding: 18px;
+  }
+  .workspace dl {
+    grid-template-columns: 1fr;
+  }
+  .workspace dd {
+    margin-bottom: 8px;
+  }
+}

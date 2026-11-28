@@ -123,7 +123,7 @@ export const uploadProfilePicture = async (userId, file, collection = 'users') =
     });
 
     const photoURL = await getDownloadURL(snapshot.ref);
-    console.log('✅ Upload complete:', photoURL);
+
 
     // Update Firebase Auth profile
     if (auth.currentUser && auth.currentUser.uid === userId) {

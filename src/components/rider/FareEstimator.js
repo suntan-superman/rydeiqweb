@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { externalFareComparisonEnabled } from '../../config/marketplaceFlags';
 import { useRide } from '../../contexts/RideContext';
 
 const FareEstimator = ({ onRideTypeChange }) => {
@@ -91,7 +92,7 @@ const FareEstimator = ({ onRideTypeChange }) => {
   useEffect(() => {
     if (pickupLocation && destinationLocation && estimatedFare > 0) {
       calculateFareBreakdown();
-      calculateCompetitorFares();
+      if (externalFareComparisonEnabled) calculateCompetitorFares();
     }
   }, [pickupLocation, destinationLocation, estimatedFare, rideType, calculateFareBreakdown, calculateCompetitorFares]);
 
@@ -233,7 +234,7 @@ const FareEstimator = ({ onRideTypeChange }) => {
       )}
 
       {/* Competitor Comparison */}
-      {competitorFares && (
+      {externalFareComparisonEnabled && competitorFares && (
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
           <h3 className="text-lg font-medium text-gray-900 mb-4">Price Comparison</h3>
           

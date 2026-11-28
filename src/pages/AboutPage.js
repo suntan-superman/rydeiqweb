@@ -14,7 +14,7 @@ const AboutPage = () => {
             </h1>
             <p className="text-xl text-gray-600 max-w-3xl mx-auto mb-8">
               At AnyRyde, we believe transportation should be fair, transparent, and profitable 
-              for everyone. We're building the future where drivers earn more and riders pay less.
+              for everyone. Our marketplace lets drivers propose a price and riders review their offers.
             </p>
           </div>
         </div>
@@ -39,12 +39,12 @@ const AboutPage = () => {
               </p>
               <div className="grid grid-cols-2 gap-8">
                 <div>
-                  <div className="text-3xl font-bold text-primary-600 mb-2">80-90%</div>
-                  <div className="text-gray-600">Driver earnings retention</div>
+                  <div className="text-3xl font-bold text-primary-600 mb-2">Driver bids</div>
+                  <div className="text-gray-600">Choose a proposed fare</div>
                 </div>
                 <div>
-                  <div className="text-3xl font-bold text-primary-600 mb-2">0%</div>
-                  <div className="text-gray-600">Surge pricing</div>
+                  <div className="text-3xl font-bold text-primary-600 mb-2">Rider choice</div>
+                  <div className="text-gray-600">Select an offer</div>
                 </div>
               </div>
             </div>
