@@ -206,6 +206,7 @@ async function operationsData(db, simulation, scoped) {
         ),
   ]);
   const src = Object.fromEntries(names.map((n, i) => [n, collections[i]]));
+  const dispatchByOwner = new Map(src.driverDiscovery.map(d => [d._id, d]));
   const accounts = new Map(),
     byEmail = new Map(),
     applications = [],
@@ -356,7 +357,7 @@ async function operationsData(db, simulation, scoped) {
         insuranceCompany: v.insuranceCompany,
         reviewVersion: d._version,
         plate: v.licensePlate || v.plate || w.plate || "",
-        passengerSeats: w.seats || "",
+        passengerSeats: dispatchByOwner.get(a.id)?.verifiedPassengerSeats ?? w.seats ?? "",
         registrationExpiry: date(w.registrationExpiry || v.registrationExpiration).slice(0, 10),
         notes: [d.adminNotes, d.approvalStatus?.notes, d.webApplication?.reason]
           .filter((x) => typeof x === "string")

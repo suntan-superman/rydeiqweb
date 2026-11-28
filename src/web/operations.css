@@ -255,3 +255,16 @@
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+.ops-shell label.ops-attestation {
+  display: flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.5rem;
+}
+.ops-shell .ops-attestation input[type="checkbox"] {
+  width: auto;
+  min-height: 0;
+  flex: none;
+  margin: 0;
+}

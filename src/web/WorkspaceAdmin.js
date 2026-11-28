@@ -598,7 +598,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
             <label>License plate<input required name="plate" maxLength={200} defaultValue={record.plate} /></label>
             <label>Passenger seats excluding driver<input required name="seats" type="number" min="1" max="15" defaultValue={record.passengerSeats} /></label>
             <label>Evidence reviewed<input required name="note" maxLength={200} placeholder="Describe the records or renewal confirmations reviewed" /></label>
-            <label><input required type="checkbox" name="attested" /> I verified the current license, insurance, registration and dispatch vehicle for {record.email}.</label>
+            <label className="ops-attestation"><input required type="checkbox" name="attested" /><span>I have verified the current license, insurance, registration and dispatch vehicle for {record.email}.</span></label>
             <button disabled={busy} type="submit">Save dispatch verification</button>
           </form>
         )}
