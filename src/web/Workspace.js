@@ -58,7 +58,7 @@ const labels = {
 };
 const documents = ['licenseFile', 'insurance', 'registration'];
 function Identity({ service, role, login }) {
-  const [existing, setExisting] = useState(login),
+  const [existing, setExisting] = useState(login || !service.local),
     [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   async function submit(e) {
@@ -106,7 +106,7 @@ function Identity({ service, role, login }) {
           {busy ? 'Working…' : existing ? 'Sign in' : 'Create account'}
         </button>
       </form>
-      {!login && (
+      {service.local && !login && (
         <p>
           <button className="secondary" onClick={() => setExisting(!existing)}>
             {existing ? 'Create an account' : 'Already registered? Sign in'}
@@ -425,7 +425,20 @@ export default function Workspace({ mode }) {
       .then((s) => {
         if (active) {
           S(s);
-          stop = onAuthStateChanged(s.auth, U);
+          stop = onAuthStateChanged(s.auth, async account => {
+            if (account && !s.local) {
+              try {
+                const token = await account.getIdTokenResult();
+                if (!['rider', 'driver', 'admin'].includes(token.claims.anyrydeTestRole))
+                  throw Error('Sign in with a designated test account.');
+              } catch (error) {
+                if (active) E(error.message);
+                await signOut(s.auth);
+                return;
+              }
+            }
+            if (active) U(account);
+          });
         }
       })
       .catch((e) => active && E(e.message));
@@ -473,7 +486,7 @@ export default function Workspace({ mode }) {
           <Link className="btn alt" to="/driver-onboarding">
             Driver application
           </Link>
-          {!service.local && <Link to="/dashboard">Open dashboard</Link>}
+
           <Link to="/admin">Operations</Link>
         </div>
       ) : (

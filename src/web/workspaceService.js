@@ -1,3 +1,5 @@
+import { initializeApp, getApps } from 'firebase/app';
+import { getAuth } from 'firebase/auth';
 import { getFunctions, httpsCallable } from 'firebase/functions';
 import {
   getStorage,
@@ -12,14 +14,23 @@ export function workspace() {
   if (!pending)
     pending = (async () => {
       const local = process.env.REACT_APP_STANDARD_DEMO === '1';
-      if (!local && !process.env.REACT_APP_FIREBASE_API_KEY)
-        throw Error(
-          'Account access is unavailable in this build. Contact support for help.',
-        );
-      const cfg = local
-        ? standardClient('127.0.0.1')
-        : await import('../services/firebase');
-      const app = cfg.app || cfg.default,
+      let cfg;
+      if (local) {
+        cfg = standardClient('127.0.0.1');
+      } else {
+        const settings = {
+          apiKey: process.env.REACT_APP_FIREBASE_API_KEY,
+          projectId: process.env.REACT_APP_FIREBASE_PROJECT_ID,
+          authDomain: process.env.REACT_APP_FIREBASE_AUTH_DOMAIN,
+          storageBucket: process.env.REACT_APP_FIREBASE_STORAGE_BUCKET,
+          appId: process.env.REACT_APP_FIREBASE_APP_ID,
+        };
+        if (settings.projectId !== 'ryde-9d4bf') throw Error('Unexpected Firebase project.');
+        const app = getApps().find(candidate => candidate.name === 'anyryde-test-login') ||
+          initializeApp(settings, 'anyryde-test-login');
+        cfg = { app, auth: getAuth(app) };
+      }
+      const app = cfg.app,
         storage = getStorage(app);
       if (local) connectStorageEmulator(storage, '127.0.0.1', 19199);
       const call = httpsCallable(cfg.fn || getFunctions(app), 'webWorkspace');

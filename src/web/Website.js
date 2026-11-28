@@ -11,7 +11,7 @@ import {
 } from 'react-router-dom';
 import SeoMetadata from '../components/SeoMetadata';
 import './website.css';
-const Account = process.env.REACT_APP_STANDARD_DEMO === '1' ? lazy(() => import('./Workspace')) : Closed;
+const Account = lazy(() => import('./Workspace'));
 const Ride = process.env.REACT_APP_STANDARD_DEMO === '1' ? lazy(() => import('../standard/StandardRideScreen')) : Closed;
 const Privacy = lazy(() => import('../pages/PrivacyPolicyPage'));
 const Terms = lazy(() => import('../pages/TermsOfServicePage'));
