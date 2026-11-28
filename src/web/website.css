@@ -436,3 +436,5 @@
     margin-bottom: 8px;
   }
 }
+
+.bar .account-identity { display: grid; font-weight: 400; overflow-wrap: anywhere; }

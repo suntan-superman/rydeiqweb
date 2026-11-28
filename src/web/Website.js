@@ -1,3 +1,5 @@
+import { onAuthStateChanged } from 'firebase/auth';
+import { workspace } from './workspaceService';
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import {
   BrowserRouter,
@@ -86,6 +88,23 @@ function Brand() {
 }
 function Frame() {
   const [open, set] = useState(false);
+  const [session, setSession] = useState({ user: undefined });
+  useEffect(() => {
+    let active = true, unsubscribe;
+    workspace().then(service => {
+      if (!active) return;
+      unsubscribe = onAuthStateChanged(service.auth, user => {
+        setSession({ service, user, access: null });
+        if (!user) return;
+        service.call({ op: 'access' }).then(access => {
+          if (active && service.auth.currentUser?.uid === user.uid) setSession({ service, user, access });
+        }).catch(error => {
+          if (active && service.auth.currentUser?.uid === user.uid) setSession({ service, user, error: error.message });
+        });
+      });
+    }).catch(error => { if (active) setSession({ user: null, error: error.message }); });
+    return () => { active = false; unsubscribe?.(); };
+  }, []);
   const { pathname } = useLocation();
   useEffect(() => {
     set(false);
@@ -118,15 +137,18 @@ function Frame() {
                 {n}
               </NavLink>
             ))}
-            <Link to="/login">Sign In</Link>
-            <Link className="btn" to="/get-started">
-              Get Started ↗
-            </Link>
+             {session.user ? (
+              <>
+                <Link className="account-identity" to="/login">Signed in as <strong>{session.user.email || session.user.displayName}</strong></Link>
+                {session.access?.admin && <NavLink className="btn" to="/admin">Operations</NavLink>}
+              </>
+            ) : session.user === null && <Link to="/login">Sign In</Link>}
+            {!session.user && <Link className="btn" to="/get-started">Get Started ↗</Link>}
           </nav>
         </div>
       </header>
       <main id="content">
-        <Outlet />
+        <Outlet context={session} />
       </main>
       <footer>
         <Brand />

@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useOutletContext } from 'react-router-dom';
 import {
   createUserWithEmailAndPassword,
-  onAuthStateChanged,
   signInWithEmailAndPassword,
   signOut,
 } from 'firebase/auth';
-import { workspace } from './workspaceService';
 import Admin from './WorkspaceAdmin';
 
 const steps = {
@@ -415,33 +413,7 @@ function Wizard({ service, user, role }) {
   );
 }
 export default function Workspace({ mode }) {
-  const [service, S] = useState(null),
-    [user, U] = useState(undefined),
-    [access, setAccess] = useState(null),
-    [error, E] = useState('');
-  useEffect(() => {
-    let active = true,
-      stop;
-    workspace()
-      .then((s) => {
-        if (active) {
-          S(s);
-          stop = onAuthStateChanged(s.auth, account => {
-            if (!active) return;
-            U(account);
-            setAccess(null);
-            if (account) s.call({ op: 'access' }).then(value => {
-              if (active && s.auth.currentUser?.uid === account.uid) setAccess(value);
-            }).catch(err => { if (active && s.auth.currentUser?.uid === account.uid) E(err.message); });
-          });
-        }
-      })
-      .catch((e) => active && E(e.message));
-    return () => {
-      active = false;
-      stop?.();
-    };
-  }, []);
+  const { service, user, access, error } = useOutletContext();
   const admin = mode.startsWith('admin'),
     login = mode === 'login',
     role = mode.startsWith('driver') ? 'driver' : 'rider';
