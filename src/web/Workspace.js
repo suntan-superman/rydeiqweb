@@ -417,6 +417,7 @@ function Wizard({ service, user, role }) {
 export default function Workspace({ mode }) {
   const [service, S] = useState(null),
     [user, U] = useState(undefined),
+    [access, setAccess] = useState(null),
     [error, E] = useState('');
   useEffect(() => {
     let active = true,
@@ -425,19 +426,13 @@ export default function Workspace({ mode }) {
       .then((s) => {
         if (active) {
           S(s);
-          stop = onAuthStateChanged(s.auth, async account => {
-            if (account && !s.local) {
-              try {
-                const token = await account.getIdTokenResult();
-                if (!['rider', 'driver', 'admin'].includes(token.claims.anyrydeTestRole))
-                  throw Error('Sign in with a designated test account.');
-              } catch (error) {
-                if (active) E(error.message);
-                await signOut(s.auth);
-                return;
-              }
-            }
-            if (active) U(account);
+          stop = onAuthStateChanged(s.auth, account => {
+            if (!active) return;
+            U(account);
+            setAccess(null);
+            if (account) s.call({ op: 'access' }).then(value => {
+              if (active && s.auth.currentUser?.uid === account.uid) setAccess(value);
+            }).catch(err => { if (active && s.auth.currentUser?.uid === account.uid) E(err.message); });
           });
         }
       })
@@ -477,7 +472,8 @@ export default function Workspace({ mode }) {
       ) : !user ? (
         <Identity service={service} role={role} login={login || admin} />
       ) : admin ? (
-        <Admin service={service} />
+        access === null ? <p role="status">Loading permissions…</p> :
+          access.admin ? <Admin service={service} canDesignate={access.canDesignate} /> : <p>Administrator access required.</p>
       ) : login ? (
         <div className="actions">
           <Link className="btn" to="/rider-onboarding">
@@ -487,7 +483,7 @@ export default function Workspace({ mode }) {
             Driver application
           </Link>
 
-          <Link to="/admin">Operations</Link>
+          {access?.admin && <Link to="/admin">Operations</Link>}
         </div>
       ) : (
         <Wizard user={user} service={service} role={role} />

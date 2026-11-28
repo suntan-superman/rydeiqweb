@@ -11,7 +11,7 @@ const areas = [
   'Support',
   'Incidents',
 ];
-export default function WorkspaceAdmin({ service }) {
+export default function WorkspaceAdmin({ service, canDesignate }) {
   const [area, select] = useState('Overview'),
     [data, show] = useState(null),
     [error, fail] = useState(''),
@@ -45,8 +45,28 @@ export default function WorkspaceAdmin({ service }) {
       working(false);
     }
   }
+  const [feedback, setFeedback] = useState('');
+  async function setSimulation(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    working(true);
+    setFeedback('');
+    try {
+      const role = form.get('role');
+      await service.call({ op: 'designate', fields: { email: form.get('email').trim() }, role });
+      setFeedback(role === 'off' ? 'Simulation access removed.' : 'Simulation access saved. Reopen the mobile app to refresh access.');
+    } catch (err) { setFeedback(err.message); }
+    finally { working(false); }
+  }
   return (
     <>
+      {canDesignate && area === 'Accounts' && <form className="formcard" onSubmit={setSimulation}>
+        <h3>Simulated ride access</h3>
+        <label>Existing account email<input name="email" type="email" required /></label>
+        <label>Access<select name="role"><option value="rider">Rider</option><option value="driver">Verified driver</option><option value="off">Remove access</option></select></label>
+        <button disabled={busy}>Save access</button>
+        {feedback && <p role="status">{feedback}</p>}
+      </form>}
       <div className="tabs" aria-label="Operations sections">
         {areas.map((a) => (
           <button key={a} aria-pressed={area === a} onClick={() => select(a)}>
