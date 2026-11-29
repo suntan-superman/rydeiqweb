@@ -1,3 +1,4 @@
+import SimulationPricing,{SettlementDetail} from './SimulationPricing';
 import React, { useEffect, useState } from "react";
 import { signOut } from "firebase/auth";
 import "./operations.css";
@@ -186,32 +187,6 @@ const metrics = [
     "Support",
     "outstanding",
     (r) => !["resolved", "closed"].includes(r.status),
-  ],
-];
-const pricing = [
-  [
-    "Driver platform deduction",
-    "15% of the winning driver fare, rounded to the nearest cent.",
-  ],
-  [
-    "Passenger fees",
-    "The simulation adds $0 in rider fees and additional charges.",
-  ],
-  [
-    "Bid validation",
-    "Integer cents, normally $1–$1,000. A stored ride-specific minimum or maximum takes precedence.",
-  ],
-  [
-    "Bidding window",
-    "15 minutes after request creation. Acceptance requires the current bid revision.",
-  ],
-  [
-    "Cost guidance",
-    "Fuel or electricity, approach mileage, passenger mileage and wear inform the estimate. They do not set the bid.",
-  ],
-  [
-    "Settlement",
-    "Simulated receipt and driver earnings only. Commercial pricing changes require owner approval.",
   ],
 ];
 const blank = {
@@ -408,6 +383,8 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
           ← Back to {title(section)}
         </button>
         <h2>{record.name}</h2>
+        {section==="Drivers" && <SettlementDetail driver service={service} id={record.id}/>}
+        {section==="Rides" && record.id.startsWith("simulation/") && <SettlementDetail service={service} id={record.id.slice(11)}/>}
         <Fields
           record={record}
           keys={[
@@ -776,13 +753,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
               </>
             ) : section === "Pricing" ? (
               <>
-                <h2>Active simulated ride policy</h2>
-                {pricing.map(([k, v]) => (
-                  <div className="ops-item" key={k}>
-                    <strong>{k}</strong>
-                    <span>{v}</span>
-                  </div>
-                ))}
+                <SimulationPricing service={service}/>
                 <h2>Historical pricing settings</h2>
                 <p>
                   These records do not control the authoritative simulated fare.
