@@ -430,6 +430,7 @@ function Workspace({ role, service, user }) {
       setDisplayName(profile.displayName || profile.fields.name || "");
   }, [profile]);
   const [epaId, setEpaId] = useState("");
+  const [manualMpg, setManualMpg] = useState("");
   const current = fleet?.vehicles.find((v) => v.id === vehicle);
   const status = (i) => i.status + (i.reason ? " · " + i.reason : "");
   return (
@@ -839,6 +840,61 @@ function Workspace({ role, service, user }) {
               {econ.efficiency ?? "Unavailable"} mi/{econ.unit} ·{" "}
               {econ.efficiencySource}
             </p>
+            {!!econ.warning && <p role="status">{econ.warning}</p>}
+            {econ.unit === "gal" && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  const n = Number(manualMpg);
+                  if (!(n >= 5 && n <= 150))
+                    return M("Enter MPG between 5 and 150.");
+                  act(
+                    () =>
+                      service.call({
+                        op: "economics",
+                        role,
+                        economicsVersion: 2,
+                        manualMpg: n,
+                      }),
+                    "Manual MPG saved.",
+                  );
+                }}
+              >
+                <label>
+                  Manual MPG override (optional, 5–150)
+                  <input
+                    type="number"
+                    min="5"
+                    max="150"
+                    step="0.1"
+                    value={manualMpg}
+                    placeholder={econ.manualEfficiency ?? ""}
+                    onChange={(e) => setManualMpg(e.target.value)}
+                  />
+                </label>
+                <button type="submit">Save manual MPG</button>
+                {econ.manualEfficiency != null && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setManualMpg("");
+                      act(
+                        () =>
+                          service.call({
+                            op: "economics",
+                            role,
+                            economicsVersion: 2,
+                            manualMpg: null,
+                          }),
+                        "Manual MPG cleared; using EPA.",
+                      );
+                    }}
+                  >
+                    Use EPA value
+                  </button>
+                )}
+              </form>
+            )}
             <p>
               {econ.price ?? "Unavailable"} per {econ.unit} · {econ.priceSource}{" "}
               {econ.observed && new Date(econ.observed).toLocaleDateString()}
