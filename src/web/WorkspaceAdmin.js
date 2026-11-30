@@ -1,3 +1,4 @@
+import { ReviewQueue } from './MyAccount';
 import SimulationPricing,{SettlementDetail} from './SimulationPricing';
 import React, { useEffect, useState } from "react";
 import { signOut } from "firebase/auth";
@@ -6,6 +7,7 @@ import "./operations.css";
 const sections = [
   "Overview",
   "Applications",
+  "Reviews",
   "Drivers",
   "Riders",
   "Vehicles",
@@ -751,6 +753,8 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
                     </button>
                   ))}
               </>
+            ) : section === "Reviews" ? (
+              <ReviewQueue service={service} />
             ) : section === "Pricing" ? (
               <>
                 <SimulationPricing service={service}/>

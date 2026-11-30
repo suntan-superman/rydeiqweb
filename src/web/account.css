@@ -1,0 +1,32 @@
+.account-layout {
+  display: grid;
+  grid-template-columns: minmax(10rem, 15rem) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+.account-layout nav {
+  display: grid;
+  gap: 0.35rem;
+}
+.account-layout section {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.account-layout article {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #bacac4;
+}
+.account-layout label {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0.65rem 0;
+}
+@media (max-width: 700px) {
+  .account-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .account-layout nav {
+    display: flex;
+    flex-wrap: wrap;
+  }
+}

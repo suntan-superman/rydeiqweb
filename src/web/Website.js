@@ -140,7 +140,7 @@ function Frame() {
             ))}
              {session.user ? (
               <>
-                <Link className="account-identity" to="/login">Signed in as <strong>{session.user.email || session.user.displayName}</strong></Link>
+                <Link className="account-identity" to="/account">My account · <strong>{session.user.email || session.user.displayName}</strong></Link>
                 {session.access?.admin && <NavLink className="btn" to="/admin">Operations</NavLink>}
               </>
             ) : session.user === null && <Link to="/login">Sign In</Link>}
@@ -331,6 +331,7 @@ function Base() {
         <Route path="standard-ride" element={<Standard />} />
         {[
           'login',
+          'account',
           'driver-onboarding',
           'rider-onboarding',
           'admin',

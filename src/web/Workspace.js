@@ -5,6 +5,8 @@ import {
   signInWithEmailAndPassword,
   signOut,
 } from 'firebase/auth';
+import MyAccount from './MyAccount';
+import { Navigate } from 'react-router-dom';
 import Admin from './WorkspaceAdmin';
 
 const steps = {
@@ -187,6 +189,7 @@ function Wizard({ service, user, role }) {
     ) : (
       <p role="status">Loading application…</p>
     );
+  if (['approved','active','complete'].includes(record.status)) return <Navigate to='/account' replace />;
   if (!['draft', 'needs_changes'].includes(record.status))
     return (
       <div className="formcard">
@@ -415,8 +418,9 @@ function Wizard({ service, user, role }) {
 export default function Workspace({ mode }) {
   const { service, user, access, error } = useOutletContext();
   const admin = mode.startsWith('admin'),
-    login = mode === 'login',
+    login = mode === 'login' || mode === 'account',
     role = mode.startsWith('driver') ? 'driver' : 'rider';
+  if (mode === 'login' && user && !error) return <Navigate to='/account' replace />;
   if (admin && user && access?.admin && !error) return <Admin service={service} canDesignate={access.canDesignate} />;
   return (
     <section className="workspace">
@@ -448,16 +452,7 @@ export default function Workspace({ mode }) {
         access === null ? <p role="status">Loading permissions…</p> :
           access.admin ? <Admin service={service} canDesignate={access.canDesignate} /> : <p>Administrator access required.</p>
       ) : login ? (
-        <div className="actions">
-          <Link className="btn" to="/rider-onboarding">
-            Rider profile
-          </Link>
-          <Link className="btn alt" to="/driver-onboarding">
-            Driver application
-          </Link>
-
-          {access?.admin && <Link to="/admin">Operations</Link>}
-        </div>
+        <MyAccount service={service} user={user} access={access} />
       ) : (
         <Wizard user={user} service={service} role={role} />
       )}
