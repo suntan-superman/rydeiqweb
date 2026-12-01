@@ -827,17 +827,18 @@ function Workspace({ role, service, user }) {
               <small>Only this vehicle is used when you go online. Switching vehicles takes you offline until you go online again.</small>
               {fleet.testVehicleOverride?.vehicleId === fleet.active && <small>Administrator test override active. Vehicle documents retain their recorded status.</small>}
             </div>
-            {fleet.vehicles.map((v) => (
+            {[...fleet.vehicles].sort((a,b) => Number(b.id === fleet.active) - Number(a.id === fleet.active)).map((v) => (
               <article key={v.id} className={v.id === fleet.active ? "current-vehicle-card" : ""}>
-                <h3>{v.label} {v.id === fleet.active && <span className="current-vehicle-badge">Current vehicle</span>}</h3>
+                <h3>{[v.fields?.year, v.fields?.make, v.fields?.model].filter(Boolean).join(" ") || v.label} {v.id === fleet.active && <span className="current-vehicle-badge">Current vehicle</span>}</h3>
                 <p>
-                  {v.status} ·{" "}
+                  {v.status === "approved" ? "Approved" : v.status === "pending" ? "Pending review" : v.status === "retired" ? "Retired" : "Status unconfirmed"} ·{" "}
                   {v.fields?.seats || "Unrecorded"} passenger seats ·{" "}
                   {v.fields?.plate}
                 </p>
+                <button type="button" className="secondary" onClick={() => S("Documents")}>View vehicle documents</button>
                 {v.id !== fleet.active && v.status === "approved" && (() => {
                   const missing = (fleet.vehicleCredentials?.[v.id] || []).filter((c) => c.status !== "approved");
-                  return missing.length ? <p className="vehicle-switch-note">To use this vehicle, have its {missing.map((c) => c.type).join(" and ")} approved, or ask an administrator to switch it for simulated testing. <button type="button" className="secondary" onClick={() => S("Documents")}>View documents</button></p> : null;
+                  return missing.length ? <p className="vehicle-switch-note">Document review needed: {missing.map((c) => c.type).join(" and ")}. <button type="button" className="secondary" onClick={() => S("Documents")}>View documents</button></p> : null;
                 })()}
                 {v.status !== "retired" && (
                   <>
@@ -1157,7 +1158,7 @@ function Workspace({ role, service, user }) {
           </>
         )}
         {fleet &&
-          ["My vehicles", "Documents"].includes(section) &&
+          section === "Documents" &&
           fleet.items
             .filter(
               (i) =>

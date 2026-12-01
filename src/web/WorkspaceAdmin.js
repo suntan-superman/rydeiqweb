@@ -242,6 +242,8 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
   const [vehicleOptions, setVehicleOptions] = useState(null);
   const [vehicleChoice, setVehicleChoice] = useState("");
   const [vehicleReason, setVehicleReason] = useState("");
+  const [driverTab, setDriverTab] = useState("Overview");
+  const [preview, setPreview] = useState(null);
   const needsOperations = view.section !== 'Live Operations';
   useEffect(() => {
     if (!needsOperations) return;
@@ -264,6 +266,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
     window.scrollTo(0, 0);
   }, [section, id]);
   const go = (section, filter = "all", id = null) => leave(()=>{setFormDirty(false);
+    setDriverTab("Overview");
     V({ ...blank, section, filter, id });
     M(false);
     N("");
@@ -325,6 +328,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
     last = Math.max(0, Math.ceil(rows.length / size) - 1),
     current = Math.min(page, last);
   const open = (r) => {
+    setDriverTab("Overview");
     set({ id: r.id, page });
     N("");
     C("");
@@ -371,6 +375,25 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
       B(false);
     }
   }
+  async function previewDocument(app, key) {
+    B(true);
+    try {
+      const f = await service.call({ op: "operationsFile", area: "Applications", id: app, key });
+      const bytes = Uint8Array.from(atob(f.content), ch => ch.charCodeAt(0));
+      if (![/^image\//, /^application\/pdf$/].some(pattern => pattern.test(f.type))) throw new Error("Preview is unavailable for this file type. Use Download.");
+      const url = URL.createObjectURL(new Blob([bytes], { type: f.type }));
+      setPreview({ url, name: f.name, type: f.type });
+    } catch (e) { T(e.message); } finally { B(false); }
+  }
+  async function previewReview(id) {
+    B(true);
+    try {
+      const f = await service.call({ op: "accountFile", id });
+      const bytes = Uint8Array.from(atob(f.content), ch => ch.charCodeAt(0));
+      if (!/^image\//.test(f.type) && f.type !== "application/pdf") throw new Error("Preview is unavailable for this file type.");
+      setPreview({ url: URL.createObjectURL(new Blob([bytes], { type: f.type })), type: f.type, name: "Submitted document" });
+    } catch(e) { T(e.message); } finally { B(false); }
+  }
   function related(area, items) {
     if (!items?.length) return <p className="ops-muted">None recorded.</p>;
     return items.map((item) => (
@@ -405,21 +428,28 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
         >
           ← Back to {title(section)}
         </button>
+        {section === "Drivers" && (vehicleOptions?.photo ? <img className="ops-driver-photo" src={vehicleOptions.photo} alt="" /> : <span className="ops-driver-avatar" aria-hidden="true">{(record.name || "D").charAt(0)}</span>)}
         <div><h2>{record.name}</h2>{section === "Drivers" && <span>{record.email || "Driver account"}</span>}</div>
-        {section === "Drivers" && vehicleOptions && <strong>Current vehicle: {vehicleOptions.vehicles.find(v => v.id === vehicleOptions.active)?.label || "None selected"}</strong>}
+        {section === "Drivers" && vehicleOptions && <strong>{title(record.status || "unknown")} · {record.online ? "Online" : "Offline"} · {record.eligible ? "Eligible for dispatch" : "Dispatch eligibility unconfirmed"} · Current: {vehicleOptions.vehicles.find(v => v.id === vehicleOptions.active)?.label || "None selected"}</strong>}
         </div>
-        {section==="Drivers" && <SettlementDetail driver service={service} id={record.id}/>}
+        {section === "Drivers" && <nav className="ops-driver-tabs" aria-label="Driver details">{["Overview", "Vehicles", "Documents", "Rides and earnings", "Reviews", "Settings"].map(tab => <button type="button" key={tab} aria-current={driverTab === tab ? "page" : undefined} onClick={() => setDriverTab(tab)}>{tab}</button>)}</nav>}
+        {section === "Drivers" && driverTab === "Rides and earnings" && <SettlementDetail driver service={service} id={record.id}/>}
+        {section === "Drivers" && driverTab === "Documents" && vehicleOptions && <section className="ops-credential-panel"><h3>Current credential status</h3><div className="ops-credential-table"><div className="ops-credential-row"><strong>Driver license</strong><span>{title(vehicleOptions.license.status)}</span><span>{vehicleOptions.license.expires || "Expiration not recorded"}</span><button onClick={() => go("Applications", "all", app?.id)}>Manage</button></div>{vehicleOptions.vehicles.map(car => car.credentials.map(c => <div className="ops-credential-row" key={car.id + c.type}><strong>{car.label} · {title(c.type)}</strong><span>{title(c.status)}</span><span>{c.expires || "Expiration not recorded"}</span><button onClick={() => go("Reviews", "all")}>Review submissions</button></div>))}</div></section>}
+        {section === "Drivers" && driverTab === "Reviews" && <section className="ops-review-panel"><h3>Vehicle and document submissions</h3>{vehicleOptions?.reviews?.length ? vehicleOptions.reviews.map(item => <div className="ops-item" key={item.id}><span>{title(item.kind)} · {title(item.type || "Vehicle")} {vehicleOptions.vehicles.find(v => v.id === item.vehicle)?.label || ""} · {title(item.status)} · {item.submittedAt ? display(item.submittedAt) : "Date not recorded"}</span>{item.hasFile && <button disabled={busy} onClick={() => previewReview(item.id)}>View</button>}<button onClick={() => go("Reviews", "all", item.id)}>Open review</button></div>) : <p>No submissions recorded.</p>}</section>}
         {section==="Rides" && record.id.startsWith("simulation/") && <SettlementDetail service={service} id={record.id.slice(11)}/>}
-        {section === "Drivers" && (
+        {section === "Drivers" && ["Vehicles", "Settings"].includes(driverTab) && (
           <section className="ops-vehicle-panel">
-              <h3>Managed vehicles</h3>
+              <h3>{driverTab === "Settings" ? "Switch current vehicle for testing" : "Managed vehicles"}</h3>
+              {driverTab === "Vehicles" && <>
               <p className="ops-muted">These are the vehicles in the driver's account. Historical application declarations are shown in the application record.</p>
               {vehicleOptions ? vehicleOptions.vehicles.map(v => <div key={v.id} className="ops-managed-vehicle">
-                <strong>{v.label}</strong><span>{v.plate || "Plate not recorded"} · {title(v.status)}</span>
+                <strong>{v.label}</strong><span>{v.plate || "Plate not recorded"} · {title(v.status)} · {v.fields?.seats || "?"} passenger seats · {v.fields?.fuel || "Fuel type unrecorded"}</span>
                 {v.id === vehicleOptions.active && <b>Current vehicle</b>}
               </div>) : <p>Loading managed vehicles…</p>}
+              {vehicleOptions?.historical?.length > 0 && <div className="ops-historical"><h3>Historical application declarations</h3>{vehicleOptions.historical.map(v => <p key={v.id}>{v.label} · application {title(v.status)} · no separate managed vehicle record</p>)}</div>}
+              </>}
               {vehicleOptions?.override?.vehicleId === vehicleOptions.active && <p>Administrator test override active for the current vehicle. Document approvals have not changed.</p>}
-              {vehicleOptions?.vehicles?.length > 0 && <div className="ops-vehicle-switch">
+              {driverTab === "Settings" && vehicleOptions?.vehicles?.length > 0 && <div className="ops-vehicle-switch">
                 <label>Switch to an approved vehicle
                   <select value={vehicleChoice} onChange={e => setVehicleChoice(e.target.value)}>
                     {vehicleOptions.vehicles.map(v => <option key={v.id} value={v.id} disabled={v.status !== "approved"}>{v.label} · {v.plate || "plate unrecorded"} · {v.status}</option>)}
@@ -437,7 +467,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
               </div>}
             </section>
         )}
-        <Fields
+        {(section !== "Drivers" || driverTab === "Overview") && <Fields
           record={record}
           keys={[
             ...fields.filter((k) => k !== "name" && !(section === "Drivers" && ["vehicle", "verifiedVehicle"].includes(k))),
@@ -474,23 +504,24 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
             "timeline",
             "bids",
           ].filter((k, i, all) => all.indexOf(k) === i)}
-        />
-        {app && ["Applications", "Drivers", "Vehicles"].includes(section) && (
+        />}
+        {app && (section === "Applications" || section === "Vehicles" || (section === "Drivers" && ["Documents", "Reviews"].includes(driverTab))) && (
           <>
-            <h3>Credentials and documents</h3>
-            {documents.length ? (
-              documents.map((f) => (
+            {section !== "Drivers" || driverTab === "Documents" ? <h3>Credentials and documents</h3> : null}
+            {(section === "Drivers" && driverTab !== "Documents") ? null : documents.length ? (
+              (section === "Drivers" && driverTab !== "Documents" ? [] : documents).map((f) => (
                 <div className="ops-item" key={f.key}>
                   <span>
                     {f.label} · {f.status}
                   </span>
                   {f.available ? (
+                    <><button disabled={busy} onClick={() => previewDocument(app.id, f.key)}>View</button>
                     <button
                       disabled={busy}
                       onClick={() => documentFile(app.id, f.key)}
                     >
                       Download
-                    </button>
+                    </button></>
                   ) : (
                     <small>Private file unavailable</small>
                   )}
@@ -499,13 +530,13 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
             ) : (
               <p>No documents on file.</p>
             )}
-            {section !== "Applications" && (
+            {section !== "Applications" && driverTab === "Documents" && (
               <button onClick={() => go("Applications", "all", app.id)}>
                 Review application
               </button>
             )}
-            <h3>Review history</h3>
-            {app.history?.length ? (
+            {section !== "Drivers" || driverTab === "Reviews" ? <h3>Review history</h3> : null}
+            {(section === "Drivers" && driverTab !== "Reviews") ? null : app.history?.length ? (
               app.history.map((h, i) => (
                 <p key={i}>
                   {display(h.date)} · {title(h.decision)} {h.note}
@@ -534,7 +565,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
             )}
           </>
         )}
-        {section === "Drivers" && (
+        {section === "Drivers" && driverTab === "Overview" && (
           <>
             <h3>Reliability</h3>
             {driverInfo && (
@@ -552,7 +583,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
             )}
           </>
         )}
-        {["Drivers", "Riders", "Settings"].includes(section) && (
+        {(section === "Drivers" ? driverTab === "Rides and earnings" : ["Riders", "Settings"].includes(section)) && (
           <>
             <h3>Ride and settlement history</h3>
             {related(
@@ -575,7 +606,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
           account?.auth &&
           !account.fixture &&
           account.email &&
-          ["Drivers", "Riders", "Settings"].includes(section) && (
+          (section === "Drivers" ? driverTab === "Settings" : ["Riders", "Settings"].includes(section)) && (
             <>
               <h3>Simulated ride access</h3>
               {[
@@ -955,6 +986,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
             ))}
         </main>
       </div>
+      {preview && <div className="ops-preview-backdrop" role="presentation" onClick={() => { URL.revokeObjectURL(preview.url); setPreview(null); }}><div className="ops-preview" role="dialog" aria-modal="true" aria-label={preview.name} onClick={e => e.stopPropagation()}><header><strong>{preview.name}</strong><button onClick={() => { URL.revokeObjectURL(preview.url); setPreview(null); }}>Close</button></header>{preview.type.startsWith("image/") ? <img src={preview.url} alt={preview.name} /> : <iframe src={preview.url} title={preview.name} />}</div></div>}
     </div>
   );
 }
