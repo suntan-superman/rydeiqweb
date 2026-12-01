@@ -423,13 +423,13 @@ export default function Workspace({ mode }) {
   if (mode === 'login' && user && !error) return <Navigate to='/account' replace />;
   if (admin && user && access?.admin && !error) return <Admin service={service} canDesignate={access.canDesignate} />;
   return (
-    <section className="workspace">
+    <section className={user && login ? "workspace account-shell" : "workspace"}>
       <div className="row">
         <h1>
           {admin
             ? 'Operations'
             : login
-              ? 'Your account'
+              ? (user ? 'My account' : 'Your account')
               : role === 'driver'
                 ? 'Driver application'
                 : 'Rider registration'}

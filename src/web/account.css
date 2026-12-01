@@ -30,3 +30,158 @@
     flex-wrap: wrap;
   }
 }
+
+.arweb .account-shell {
+  max-width: 1320px;
+  padding: 24px clamp(16px, 3vw, 40px) 36px;
+}
+.account-shell > .row {
+  margin-bottom: 16px;
+}
+.workspace.account-shell h1 {
+  font-size: 28px;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+.account-shell .account-layout {
+  grid-template-columns: 228px minmax(0, 1fr);
+  gap: 24px;
+}
+.account-shell .account-layout > section {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 20px 24px;
+  color: var(--text);
+  font-size: 15px;
+}
+.account-shell h2 {
+  font-size: 22px;
+  letter-spacing: -0.025em;
+  margin: 0 0 16px;
+}
+.account-shell h3 {
+  font-size: 17px;
+  margin: 8px 0;
+}
+.account-shell .account-layout nav button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  color: var(--muted);
+  padding: 10px 12px;
+  font-weight: 550;
+}
+.account-shell nav button span {
+  width: 20px;
+  text-align: center;
+  font-size: 19px;
+}
+.account-shell .account-layout nav button:is(:hover, [aria-current="page"]) {
+  color: var(--accent);
+  background: var(--selected);
+}
+.account-shell .account-layout button,
+.account-shell .row button {
+  min-height: 36px;
+  border-radius: 6px;
+  padding: 7px 12px;
+  margin: 3px 8px 3px 0;
+  font-size: 14px;
+}
+.account-shell .account-layout .secondary,
+.account-shell .row button {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+.account-shell .account-layout label {
+  margin: 8px 0;
+  color: var(--text);
+}
+.account-shell :is(input, select) {
+  min-width: 0;
+  max-width: 100%;
+  color: var(--text);
+  background: var(--surface);
+}
+.account-shell fieldset {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+}
+.account-shell fieldset legend {
+  font-weight: 650;
+}
+.account-shell .manual-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.vehicle-grid,
+.expense-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 16px;
+}
+.account-shell .expense-grid label {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.expense-grid small {
+  color: var(--muted);
+}
+.account-shell .account-picker {
+  display: none;
+}
+.account-layout p {
+  margin: 10px 0;
+}
+.account-layout button:disabled {
+  opacity: 0.55;
+}
+@media (max-width: 760px) {
+  .account-shell .account-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .account-shell .account-layout nav {
+    display: none;
+  }
+  .account-shell .account-picker {
+    display: grid;
+  }
+  .account-shell .account-layout > section {
+    padding: 16px;
+  }
+  .vehicle-grid,
+  .expense-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.credential-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.credential-row small {
+  display: block;
+  color: var(--muted);
+}
+.account-shell summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+.account-shell .destructive {
+  color: var(--danger);
+  background: var(--surface);
+  border: 1px solid var(--danger);
+}

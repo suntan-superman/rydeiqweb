@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { sendPasswordResetEmail, sendEmailVerification } from "firebase/auth";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import "./account.css";
 const labels = {
   license: "Driver license",
@@ -34,6 +34,73 @@ const emptyCar = {
 };
 const money = (n) =>
   Number.isFinite(n) ? "$" + (n / 100).toFixed(2) : "Amount unavailable";
+function ExpenseFields({ prefs, set, econ }) {
+  const electric = econ?.unit === "kWh",
+    units = electric ? "mi/kWh" : "MPG";
+  const effective = (k) =>
+    prefs[k] !== "" && prefs[k] != null
+      ? Number(prefs[k])
+      : {
+          efficiency: econ?.efficiency,
+          price: econ?.price,
+          wearCentsPerMile: econ?.wear,
+        }[k];
+  const efficiency = effective("efficiency"),
+    price = effective("price"),
+    wear = effective("wearCentsPerMile");
+  return (
+    <>
+      <div className="expense-grid">
+        {[
+          ["efficiency", "Vehicle efficiency", units],
+          ["price", "Energy price", "$/" + (econ?.unit || "gal")],
+          ["wearCentsPerMile", "Vehicle wear", "¢/mi"],
+        ].map(([k, label, unit]) => (
+          <label key={k}>
+            {label}
+            <small>
+              {effective(k) ?? "Unavailable"} {unit} ·{" "}
+              {prefs[k] !== ""
+                ? "Manual"
+                : k === "efficiency"
+                  ? "EPA"
+                  : k === "price"
+                    ? econ?.priceSource
+                    : "Automatic"}
+            </small>
+            <input
+              type="number"
+              min={k === "efficiency" ? "0.01" : "0"}
+              step="any"
+              value={prefs[k] ?? ""}
+              placeholder="Automatic"
+              onChange={(e) => set({ ...prefs, [k]: e.target.value })}
+            />
+            <button
+              type="button"
+              className="secondary"
+              disabled={!String(prefs[k] ?? "")}
+              onClick={() => set({ ...prefs, [k]: "" })}
+            >
+              Use automatic
+            </button>
+          </label>
+        ))}
+      </div>
+      <p>
+        Estimated cost per mile ·{" "}
+        <strong>
+          {efficiency > 0 &&
+          price != null &&
+          wear != null &&
+          !econ?.selection?.plugInHybrid
+            ? "$" + (price / efficiency + wear / 100).toFixed(2)
+            : "Unavailable"}
+        </strong>
+      </p>
+    </>
+  );
+}
 function Fields({ values, set }) {
   return Object.entries(values).map(([k, v]) => (
     <label key={k}>
@@ -45,72 +112,189 @@ function Fields({ values, set }) {
     </label>
   ));
 }
-function VehicleCatalogue({ service, car, setCar, onSelect }) {
-  const levels = ["year", "make", "model", "options"];
-  const [options, setOptions] = useState([]),
-    [issue, setIssue] = useState(""),
-    [selection, setSelection] = useState({});
-  const level = levels.find((k) => !selection[k]);
+const menuCache = new Map();
+const jurisdictions =
+  "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY AS GU MP PR VI".split(
+    " ",
+  );
+const fuelTypes = [
+  "Gasoline",
+  "Diesel",
+  "Hybrid",
+  "Plug-in hybrid",
+  "Electricity",
+  "Other",
+  "Unknown",
+];
+function MenuField({ service, level, params, value, onChange, disabled }) {
+  const key = JSON.stringify(params);
+  const [result, setResult] = useState(null),
+    [attempt, retry] = useState(0);
   useEffect(() => {
     let live = true;
-    setOptions([]);
-    setIssue("");
-    if (level)
+    const cacheKey = level + key;
+    const cached = menuCache.get(cacheKey);
+    setResult({ options: cached || [], loading: !disabled, cached: !!cached });
+    if (!disabled)
       service
-        .call({ op: "accountVehicleMenu", ...selection, level })
-        .then((v) => {
-          if (live) setOptions(v);
+        .call({
+          op: "accountVehicleMenu",
+          level,
+          ...JSON.parse(key),
+          includeStatus: true,
         })
-        .catch((e) => {
-          if (live) setIssue(e.message);
+        .then((v) => {
+          const options = Array.isArray(v) ? v : v.options;
+          menuCache.set(cacheKey, options);
+          if (live) setResult({ options, cached: v.cached });
+        })
+        .catch(() => {
+          if (live)
+            setResult({
+              options: cached || [],
+              failed: true,
+              cached: !!cached,
+            });
         });
     return () => {
       live = false;
     };
-  }, [level, selection, service]);
-  function pick(v) {
-    if (!v) return;
-    setSelection({ ...selection, [level]: v });
-    if (level === "options") {
-      onSelect(v);
-      setCar({
-        ...car,
-        year: selection.year,
-        make: selection.make,
-        model: selection.model,
-        trim: options.find((o) => o.value === v)?.label || "",
-      });
-    }
+  }, [service, level, key, disabled, attempt]);
+  const options = result?.options || [];
+  return (
+    <label>
+      {labels[level] || "Exact EPA configuration"}
+      <select
+        disabled={disabled || (result?.loading && !options.length)}
+        value={value || ""}
+        onChange={(e) =>
+          onChange(
+            e.target.value,
+            options.find((o) => o.value === e.target.value)?.label,
+          )
+        }
+      >
+        <option value="">
+          {result?.loading
+            ? "Loading…"
+            : !disabled && !options.length && !result?.failed
+              ? "No matches"
+              : "Choose…"}
+        </option>
+        {value && !options.some((o) => o.value === value) && (
+          <option value={value}>
+            {level === "options" ? "Saved configuration" : value}
+          </option>
+        )}
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+      {result?.cached && <small>Previously retrieved options</small>}
+      {result?.failed && (
+        <small>
+          EPA lookup unavailable.{" "}
+          <button type="button" onClick={() => retry((v) => v + 1)}>
+            Retry
+          </button>
+        </small>
+      )}
+    </label>
+  );
+}
+function VehicleCatalogue({ service, car, setCar, onSelect, epaId }) {
+  const [manual, setManual] = useState(false);
+  function change(k, value) {
+    setCar({ ...car, [k]: value });
   }
+  const select = (k, options) => (
+    <label>
+      {labels[k]}
+      <select value={car[k] || ""} onChange={(e) => change(k, e.target.value)}>
+        <option value="">Choose…</option>
+        {[...new Set([...(car[k] ? [car[k]] : []), ...options])].map((v) => (
+          <option key={v}>{v}</option>
+        ))}
+      </select>
+    </label>
+  );
   return (
     <fieldset>
-      <legend>EPA vehicle lookup</legend>
-      {Object.values(selection).slice(0, 3).join(" · ")}
-      {level && (
+      <legend>Vehicle details</legend>
+      <label className="manual-toggle">
+        <input
+          type="checkbox"
+          checked={manual}
+          onChange={(e) => {
+            setManual(e.target.checked);
+            onSelect("");
+          }}
+        />{" "}
+        Enter vehicle manually
+      </label>
+      <div className="vehicle-grid">
+        {manual ? (
+          ["year", "make", "model", "trim"].map((k) => (
+            <label key={k}>
+              {labels[k]}
+              <input
+                value={car[k]}
+                onChange={(e) => change(k, e.target.value)}
+              />
+            </label>
+          ))
+        ) : (
+          <>
+            {["year", "make", "model", "options"].map((level, i) => {
+              const parents = ["year", "make", "model"].slice(0, i);
+              return (
+                <MenuField
+                  key={level}
+                  service={service}
+                  level={level}
+                  params={Object.fromEntries(parents.map((k) => [k, car[k]]))}
+                  disabled={parents.some((k) => !car[k])}
+                  value={level === "options" ? epaId : car[level]}
+                  onChange={(value, label) => {
+                    if (level === "options") {
+                      onSelect(value);
+                      setCar({ ...car, trim: label || "" });
+                      return;
+                    }
+                    const next = { ...car, [level]: value, trim: "", fuel: "" };
+                    for (const k of ["year", "make", "model"].slice(i + 1))
+                      next[k] = "";
+                    onSelect("");
+                    setCar(next);
+                  }}
+                />
+              );
+            })}
+          </>
+        )}
+        {select("state", jurisdictions)}
         <label>
-          {level === "options" ? "Exact configuration" : labels[level]}
-          <select value="" onChange={(e) => pick(e.target.value)}>
-            <option value="">Choose…</option>
-            {options.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
+          License plate
+          <input
+            value={car.plate}
+            onChange={(e) => change("plate", e.target.value)}
+          />
         </label>
-      )}
-      <button
-        type="button"
-        onClick={() => {
-          setSelection({});
-          onSelect("");
-        }}
-      >
-        Restart lookup
-      </button>
-      {issue && (
-        <p role="status">{issue} You can enter the registered details below.</p>
-      )}
+        <label>
+          Passenger seats (exclude driver)
+          <input
+            type="number"
+            min="1"
+            max="15"
+            value={car.seats}
+            onChange={(e) => change("seats", e.target.value)}
+          />
+        </label>
+        {(manual || !epaId) && select("fuel", fuelTypes)}
+      </div>
+      {car.trim && <p>{car.trim}</p>}
     </fieldset>
   );
 }
@@ -290,11 +474,6 @@ export default function MyAccount({ service, user, access }) {
     chosen || (identity.driver ? "driver" : identity.rider ? "rider" : null);
   return (
     <>
-      <h1>My account</h1>
-      <p>
-        {user.email} ·{" "}
-        {user.emailVerified ? "Verified email" : "Email verification pending"}
-      </p>
       {identity.driver && identity.rider && (
         <label>
           Account view
@@ -333,12 +512,21 @@ function Workspace({ role, service, user }) {
     "Ride history",
     "Security and support",
   ];
-  const [section, S] = useState(
-    () =>
-      sections.find(
-        (v) => v === new URLSearchParams(window.location.search).get("section"),
-      ) || "Overview",
-  );
+  const [params, setParams] = useSearchParams();
+  const section = sections.includes(params.get("section"))
+    ? params.get("section")
+    : "Overview";
+  function S(value) {
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.set("section", value);
+      return next;
+    });
+    M("");
+    C(null);
+    setRenewing(false);
+  }
+  const [renewing, setRenewing] = useState(false);
   const [rev, R] = useState(0),
     [busy, B] = useState(false),
     [msg, M] = useState("");
@@ -406,10 +594,15 @@ function Workspace({ role, service, user }) {
           (driver
             ? ["efficiency", "price", "wearCentsPerMile"]
             : ["home", "work", "contact"]
-          ).map((k) => [k, profile.savedSettings?.[k] ?? ""]),
+          ).map((k) => [
+            k,
+            profile.savedSettings?.[k] ??
+              (k === "efficiency" ? econ?.manualEfficiency : null) ??
+              "",
+          ]),
         ),
       );
-  }, [driver, profile]);
+  }, [driver, profile, econ]);
   async function act(fn, success) {
     if (busy) return;
     B(true);
@@ -430,11 +623,19 @@ function Workspace({ role, service, user }) {
       setDisplayName(profile.displayName || profile.fields.name || "");
   }, [profile]);
   const [epaId, setEpaId] = useState("");
-  const [manualMpg, setManualMpg] = useState("");
+
   const current = fleet?.vehicles.find((v) => v.id === vehicle);
   const status = (i) => i.status + (i.reason ? " · " + i.reason : "");
   return (
     <div className="account-layout">
+      <label className="account-picker">
+        Account section
+        <select value={section} onChange={(e) => S(e.target.value)}>
+          {sections.map((v) => (
+            <option key={v}>{v}</option>
+          ))}
+        </select>
+      </label>
       <nav aria-label="My account sections">
         {sections.map((s) => (
           <button
@@ -446,6 +647,22 @@ function Workspace({ role, service, user }) {
               C(null);
             }}
           >
+            <span aria-hidden="true">
+              {
+                {
+                  Overview: "⌂",
+                  "Personal profile": "◉",
+                  "My vehicles": "◇",
+                  Documents: "▤",
+                  "Operating expenses": "▦",
+                  Earnings: "$",
+                  "Ride history": "◷",
+                  "Security and support": "ⓘ",
+                  "Saved places": "⌖",
+                  Wallet: "▣",
+                }[s]
+              }
+            </span>
             {s}
           </button>
         ))}
@@ -466,7 +683,12 @@ function Workspace({ role, service, user }) {
         {!profile && !error && <p>Loading profile…</p>}
         {profile && section === "Overview" && (
           <>
-            <h3>{profile.fields.name || user.displayName || "Your profile"}</h3>
+            <h3>
+              {profile.displayName ||
+                profile.fields.name ||
+                user.displayName ||
+                "Your profile"}
+            </h3>
             <p>
               {role} · {profile.status}
             </p>
@@ -474,13 +696,27 @@ function Workspace({ role, service, user }) {
               <>
                 <p>
                   Dispatch requirements:{" "}
-                  {profile.outstanding?.join(", ") || "None outstanding"}
+                  {profile.outstanding?.join(", ") ||
+                    "No recorded dispatch blockers"}
                 </p>
                 <p>
                   Active vehicle:{" "}
                   {fleet?.vehicles.find((v) => v.id === fleet.active)?.label ||
                     "Unconfirmed"}
                 </p>
+                <p>
+                  Agreement ·{" "}
+                  {profile.agreementRecorded
+                    ? "Acceptance recorded"
+                    : "No acceptance recorded"}
+                </p>
+                {fleet?.credentials
+                  .filter((c) => c.expires)
+                  .map((c) => (
+                    <small key={c.type}>
+                      {labels[c.type]} · expires {c.expires}{" "}
+                    </small>
+                  ))}
                 <button onClick={() => S("Documents")}>
                   Review credentials and renewals
                 </button>
@@ -542,7 +778,7 @@ function Workspace({ role, service, user }) {
                     <button
                       onClick={() => {
                         V(v.id);
-                        setEpaId("");
+                        setEpaId(v.selection?.id || "");
                         C({
                           ...emptyCar,
                           ...(v.id === fleet.active
@@ -576,24 +812,28 @@ function Workspace({ role, service, user }) {
                         Select vehicle
                       </button>
                     )}
-                    <button
-                      disabled={busy}
-                      onClick={() =>
-                        window.confirm(
-                          "Retire this vehicle from new requests?",
-                        ) &&
-                        act(
-                          () =>
-                            service.call({
-                              op: "accountRetire",
-                              vehicle: v.id,
-                            }),
-                          "Vehicle retired.",
-                        )
-                      }
-                    >
-                      Retire vehicle
-                    </button>
+                    <details>
+                      <summary>More actions</summary>
+                      <button
+                        className="destructive"
+                        disabled={busy}
+                        onClick={() =>
+                          window.confirm(
+                            "Retire this vehicle from new requests?",
+                          ) &&
+                          act(
+                            () =>
+                              service.call({
+                                op: "accountRetire",
+                                vehicle: v.id,
+                              }),
+                            "Vehicle retired.",
+                          )
+                        }
+                      >
+                        Retire vehicle
+                      </button>
+                    </details>
                   </>
                 )}
               </article>
@@ -612,6 +852,31 @@ function Workspace({ role, service, user }) {
                 onSubmit={(e) => {
                   e.preventDefault();
                   act(async () => {
+                    const original = { ...profile?.fields, ...current?.fields };
+                    if (
+                      epaId &&
+                      vehicle === fleet.active &&
+                      [
+                        "year",
+                        "make",
+                        "model",
+                        "plate",
+                        "state",
+                        "seats",
+                      ].every(
+                        (k) =>
+                          String(car[k] || "") === String(original[k] || ""),
+                      )
+                    ) {
+                      await service.call({
+                        op: "economics",
+                        role,
+                        economicsVersion: 2,
+                        epaId,
+                      });
+                      C(null);
+                      return;
+                    }
                     await service.call({
                       op: "accountSubmit",
                       kind: "vehicle",
@@ -621,27 +886,16 @@ function Workspace({ role, service, user }) {
                       epaId,
                     });
                     C(null);
-                  }, "Vehicle submitted for review.");
+                  }, "Vehicle update saved. Material changes appear in review history.");
                 }}
               >
                 <VehicleCatalogue
                   {...{ service, car }}
                   setCar={C}
                   onSelect={setEpaId}
+                  epaId={epaId}
                 />
-                <Fields
-                  values={car}
-                  set={(value) => {
-                    if (
-                      ["year", "make", "model", "trim", "fuel"].some(
-                        (k) => value[k] !== car[k],
-                      )
-                    )
-                      setEpaId("");
-                    C(value);
-                  }}
-                />
-                <button disabled={busy}>Submit vehicle for review</button>
+                <button disabled={busy}>Save vehicle</button>
               </form>
             )}
           </>
@@ -654,127 +908,203 @@ function Workspace({ role, service, user }) {
                 ? "Acceptance recorded"
                 : "Acceptance unrecorded"}
             </p>
-            {profile?.documentTypes?.map((k) => (
-              <p key={k}>
-                {k.replace(/_/g, " ")} ·{" "}
-                {profile.verifiedDocuments?.includes(k)
-                  ? "Verified"
-                  : "On file"}{" "}
-                {profile.documentLinks?.[k] && (
-                  <a
-                    href={profile.documentLinks[k]}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    View
-                  </a>
-                )}
-              </p>
-            ))}
-            {fleet.credentials.map((c) => (
-              <p key={c.type}>
-                {labels[c.type]} · {c.status}{" "}
-                {c.expires && " · expires " + c.expires}
-              </p>
-            ))}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                act(async () => {
-                  const path = await service.upload(user.uid, type, file);
-                  await service.call({
-                    op: "accountSubmit",
-                    id: crypto.randomUUID(),
-                    kind: "document",
-                    vehicle,
-                    type,
-                    path,
-                    start,
-                    end,
-                  });
-                  U(null);
-                }, "Replacement submitted for review.");
-              }}
-            >
-              <label>
-                Credential
-                <select value={type} onChange={(e) => T(e.target.value)}>
-                  {["license", "insurance", "registration", "inspection"].map(
-                    (k) => (
-                      <option value={k} key={k}>
-                        {labels[k]}
-                      </option>
-                    ),
+            {["Driver credentials", "Vehicle credentials"].map(
+              (group, index) => (
+                <div key={group}>
+                  <h3>{group}</h3>
+                  {!!index && (
+                    <label>
+                      Vehicle
+                      <select
+                        value={vehicle}
+                        onChange={(e) => {
+                          V(e.target.value);
+                          setRenewing(false);
+                        }}
+                      >
+                        {fleet.vehicles
+                          .filter((v) => v.status !== "retired")
+                          .map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {v.label}
+                            </option>
+                          ))}
+                      </select>
+                    </label>
                   )}
-                </select>
-              </label>
-              {type !== "license" && (
-                <label>
-                  Vehicle
-                  <select value={vehicle} onChange={(e) => V(e.target.value)}>
-                    {fleet.vehicles
-                      .filter((v) => v.status !== "retired")
-                      .map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.label}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              )}
-              <label>
-                Effective date
-                <input
-                  type="date"
-                  required
-                  value={start}
-                  onChange={(e) => A(e.target.value)}
-                />
-              </label>
-              <label>
-                Expiration date
-                <input
-                  required
-                  type="date"
-                  value={end}
-                  onChange={(e) => Z(e.target.value)}
-                />
-              </label>
-              <label>
-                Replacement document · PDF or image, up to 5 MB
-                <input
-                  type="file"
-                  required
-                  accept="application/pdf,image/png,image/jpeg,image/webp"
-                  onChange={(e) => U(e.target.files[0])}
-                />
-              </label>
-              <button
-                disabled={busy || !file || (type !== "license" && !current)}
-              >
-                {busy ? "Submitting…" : "Submit replacement"}
-              </button>
-            </form>
-            <button
-              disabled={busy}
-              onClick={() =>
-                window.confirm(
-                  "Report this credential invalid and restrict new driving activity?",
-                ) &&
-                act(
-                  () =>
-                    service.call({
-                      op: "accountRevoke",
-                      type,
-                      vehicle,
+                  {(index
+                    ? (
+                        fleet.vehicleCredentials?.[vehicle] ||
+                        (vehicle === fleet.active ? fleet.credentials : [])
+                      ).filter((c) => c.type !== "license")
+                    : fleet.credentials.filter((c) => c.type === "license")
+                  ).map((c) => {
+                    const files = (profile?.documentTypes || []).filter(
+                      (k) =>
+                        (!index || vehicle === fleet.active) &&
+                        k.toLowerCase().includes(c.type),
+                    );
+                    const entry = fleet.items.find((i) => i.id === c.version),
+                      pending = fleet.items.find(
+                        (i) =>
+                          i.status === "pending" &&
+                          i.type === c.type &&
+                          (!index || i.vehicle === vehicle),
+                      );
+                    return (
+                      <article className="credential-row" key={c.type}>
+                        <div>
+                          <strong>{labels[c.type]}</strong>
+                          <small>
+                            {c.status === "unrecorded"
+                              ? "Not recorded"
+                              : c.status}
+                            {entry?.start && " · from " + entry.start}
+                            {c.expires && " · expires " + c.expires}
+                            {pending && " · replacement pending review"}
+                          </small>
+                        </div>
+                        <div>
+                          {files.map(
+                            (k) =>
+                              profile.documentLinks?.[k] && (
+                                <a
+                                  key={k}
+                                  href={profile.documentLinks[k]}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  View{" "}
+                                  {k.includes("back")
+                                    ? "back"
+                                    : k.includes("front")
+                                      ? "front"
+                                      : "file"}{" "}
+                                </a>
+                              ),
+                          )}
+                          {entry && (
+                            <button
+                              className="secondary"
+                              onClick={() =>
+                                viewFile(service, entry.id).catch(() =>
+                                  M("Document could not be opened."),
+                                )
+                              }
+                            >
+                              View
+                            </button>
+                          )}
+                          <button
+                            disabled={!!pending}
+                            className="secondary"
+                            onClick={() => {
+                              T(c.type);
+                              U(null);
+                              A("");
+                              Z("");
+                              setRenewing(true);
+                            }}
+                          >
+                            Renew / upload
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ),
+            )}
+            {renewing && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  act(async () => {
+                    const path = await service.upload(user.uid, type, file);
+                    await service.call({
+                      op: "accountSubmit",
                       id: crypto.randomUUID(),
-                    }),
-                  "Invalidity reported.",
-                )
-              }
-            >
-              Report selected credential invalid
-            </button>
+                      kind: "document",
+                      vehicle,
+                      type,
+                      path,
+                      start,
+                      end,
+                    });
+                    U(null);
+                    setRenewing(false);
+                  }, "Replacement submitted for review.");
+                }}
+              >
+                <h3>Replace {labels[type].toLowerCase()}</h3>
+                <div className="vehicle-grid">
+                  <label>
+                    Effective date
+                    <input
+                      type="date"
+                      required
+                      value={start}
+                      onChange={(e) => A(e.target.value)}
+                    />
+                  </label>
+                  <label>
+                    Expiration date
+                    <input
+                      required
+                      type="date"
+                      value={end}
+                      onChange={(e) => Z(e.target.value)}
+                    />
+                  </label>
+                </div>
+                <label>
+                  Replacement document · PDF or image, up to 5 MB
+                  <input
+                    type="file"
+                    required
+                    accept="application/pdf,image/png,image/jpeg,image/webp"
+                    onChange={(e) => U(e.target.files[0])}
+                  />
+                </label>
+                <button
+                  disabled={busy || !file || (type !== "license" && !current)}
+                >
+                  {busy ? "Submitting…" : "Submit replacement"}
+                </button>
+                <button
+                  type="button"
+                  className="secondary"
+                  onClick={() => setRenewing(false)}
+                >
+                  Cancel
+                </button>
+              </form>
+            )}
+            {renewing && (
+              <details>
+                <summary>Credential actions</summary>{" "}
+                <button
+                  disabled={busy}
+                  onClick={() =>
+                    window.confirm(
+                      "Report this credential invalid and restrict new driving activity?",
+                    ) &&
+                    act(
+                      () =>
+                        service.call({
+                          op: "accountRevoke",
+                          type,
+                          vehicle,
+                          id: crypto.randomUUID(),
+                        }),
+                      "Invalidity reported.",
+                    )
+                  }
+                >
+                  Report selected credential invalid
+                </button>
+              </details>
+            )}
           </>
         )}
         {fleet &&
@@ -809,6 +1139,9 @@ function Workspace({ role, service, user }) {
                 econ.issue ||
                 "Select the exact configuration for your registered vehicle."}
             </p>
+            <button className="secondary" onClick={() => S("My vehicles")}>
+              Manage active vehicle
+            </button>
             {econ.options.length > 0 && (
               <label>
                 EPA configuration
@@ -837,64 +1170,22 @@ function Workspace({ role, service, user }) {
               </label>
             )}
             <p>
+              {econ.selection?.cityMPG && (
+                <span>
+                  City {econ.selection.cityMPG} · Highway{" "}
+                  {econ.selection.highwayMPG} ·{" "}
+                </span>
+              )}
+              {econ.selection?.combinedMPGe && (
+                <span>
+                  {econ.selection.combinedMPGe} MPGe ·{" "}
+                  {econ.selection.kWhPer100Miles} kWh/100 mi ·{" "}
+                </span>
+              )}
               {econ.efficiency ?? "Unavailable"} mi/{econ.unit} ·{" "}
               {econ.efficiencySource}
             </p>
             {!!econ.warning && <p role="status">{econ.warning}</p>}
-            {econ.unit === "gal" && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const n = Number(manualMpg);
-                  if (!(n >= 5 && n <= 150))
-                    return M("Enter MPG between 5 and 150.");
-                  act(
-                    () =>
-                      service.call({
-                        op: "economics",
-                        role,
-                        economicsVersion: 2,
-                        manualMpg: n,
-                      }),
-                    "Manual MPG saved.",
-                  );
-                }}
-              >
-                <label>
-                  Manual MPG override (optional, 5–150)
-                  <input
-                    type="number"
-                    min="5"
-                    max="150"
-                    step="0.1"
-                    value={manualMpg}
-                    placeholder={econ.manualEfficiency ?? ""}
-                    onChange={(e) => setManualMpg(e.target.value)}
-                  />
-                </label>
-                <button type="submit">Save manual MPG</button>
-                {econ.manualEfficiency != null && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setManualMpg("");
-                      act(
-                        () =>
-                          service.call({
-                            op: "economics",
-                            role,
-                            economicsVersion: 2,
-                            manualMpg: null,
-                          }),
-                        "Manual MPG cleared; using EPA.",
-                      );
-                    }}
-                  >
-                    Use EPA value
-                  </button>
-                )}
-              </form>
-            )}
             <p>
               {econ.price ?? "Unavailable"} per {econ.unit} · {econ.priceSource}{" "}
               {econ.observed && new Date(econ.observed).toLocaleDateString()}
@@ -917,8 +1208,23 @@ function Workspace({ role, service, user }) {
                 );
               }}
             >
-              <Fields values={prefs} set={Q} />
-              <button disabled={busy}>Save preferences</button>
+              {driver ? (
+                <ExpenseFields {...{ prefs, profile, econ }} set={Q} />
+              ) : (
+                <Fields values={prefs} set={Q} />
+              )}
+              <button
+                disabled={
+                  busy ||
+                  Object.keys(prefs).every(
+                    (k) =>
+                      String(prefs[k]) ===
+                      String(profile?.savedSettings?.[k] ?? ""),
+                  )
+                }
+              >
+                Save preferences
+              </button>
             </form>
           )}
         {["Ride history", "Earnings", "Wallet"].includes(section) && (

@@ -1,3 +1,4 @@
+import Appearance from './Appearance';
 import { ReviewQueue } from './MyAccount';
 import SimulationPricing,{SettlementDetail} from './SimulationPricing';
 import React, { useEffect, useState } from "react";
@@ -685,6 +686,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
       </aside>
       <div className="ops-main">
         <header className="ops-head">
+          <Appearance />
           <button
             className="ops-menu"
             aria-expanded={mobile}

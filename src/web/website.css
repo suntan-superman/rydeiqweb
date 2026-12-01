@@ -438,3 +438,14 @@
 }
 
 .bar .account-identity { display: grid; font-weight: 400; overflow-wrap: anywhere; }
+
+:root {--surface:#fff;--canvas:#f6f7f4;--text:#143333;--muted:#526860;--line:#c4d2ca;--selected:#deeee6;--accent:#006c60;--danger:#97382a;--focus:#ac511b}
+:root[data-theme=dark]{color-scheme:dark;--surface:#192d2d;--canvas:#102122;--text:#ebf6f1;--muted:#b5cdc4;--line:#46605b;--selected:#294941;--accent:#8be0c9;--danger:#ffb1a2;--focus:#ffd38a}
+:root[data-theme=dark] .arweb{--paper:var(--canvas);--ink:var(--text);--teal:var(--accent)}
+.appearance{font:500 13px/1.4 system-ui;color:var(--muted);display:inline-flex;align-items:center;gap:6px}
+.appearance select{color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px}
+[data-theme=dark] .arweb :is(header,footer,article,.formcard,.card,.panel,.art,.tabs,select,input,textarea,dialog),[data-theme=dark] .ops-shell :is(header,article,section,table,tr,input,select,textarea,dialog,.ops-panel,.ops-head,.ops-item,.ops-detail,.ops-link){background-color:var(--surface);color:var(--text);border-color:var(--line)}
+[data-theme=dark] .ops-shell{background:var(--canvas);color:var(--text)}
+[data-theme=dark] :is(.ops-shell,.arweb) :is(label,small,dt,th,figcaption,summary){color:var(--muted)}
+[data-theme=dark] .arweb .btn,[data-theme=dark] .workspace button{background:#18685e;color:#fff}
+.arweb :focus-visible,.ops-shell :focus-visible{outline:3px solid var(--focus);outline-offset:2px}

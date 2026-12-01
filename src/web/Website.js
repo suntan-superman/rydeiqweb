@@ -1,3 +1,4 @@
+import Appearance from './Appearance';
 import { onAuthStateChanged } from 'firebase/auth';
 import { workspace } from './workspaceService';
 import React, { lazy, Suspense, useEffect, useState } from 'react';
@@ -120,6 +121,7 @@ function Frame() {
       <header>
         <div className="bar">
           <Brand />
+          <Appearance />
           <button
             className="menu"
             aria-expanded={open}
