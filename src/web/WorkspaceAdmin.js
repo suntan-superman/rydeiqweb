@@ -1,3 +1,4 @@
+import {useDirty,useLeave} from './UnsavedChanges';
 import Appearance from './Appearance';
 import { ReviewQueue } from './MyAccount';
 import SimulationPricing,{SettlementDetail} from './SimulationPricing';
@@ -232,6 +233,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
     [note, N] = useState(""),
     [notice, T] = useState(""),
     [refresh, F] = useState(0);
+  const leave=useLeave();const [formDirty,setFormDirty]=useState(false);useDirty(!!note||formDirty);
   const [confirm, C] = useState("");
   useEffect(() => {
     let active = true;
@@ -252,13 +254,13 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [section, id]);
-  const go = (section, filter = "all", id = null) => {
+  const go = (section, filter = "all", id = null) => leave(()=>{setFormDirty(false);
     V({ ...blank, section, filter, id });
     M(false);
     N("");
     C("");
     T("");
-  };
+  });
   const set = (patch) => V((v) => ({ ...v, page: 0, ...patch }));
   const records = data?.[section] || [],
     fields = columns[section] || [];
@@ -317,7 +319,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
     T("");
     try {
       await service.call(payload);
-      T(message);
+      T(message);setFormDirty(false);
       C("");
       N("");
       F((n) => n + 1);
@@ -379,7 +381,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
         <button
           className="ops-link"
           onClick={() => {
-            set({ id: null, page });
+            go(section,filter);
             T("");
           }}
         >
@@ -561,7 +563,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
             </>
           )}
         {section === "Applications" && account?.auth && ["approved", "active"].includes(record.status) && (
-          <form key={record.id + record.reviewVersion} onSubmit={e => {
+          <form onChange={e=>setFormDirty(Array.from(e.currentTarget.elements).some(el=>el.type==="checkbox"?el.checked!==el.defaultChecked:el.tagName==="INPUT"&&el.value!==el.defaultValue))} key={record.id + record.reviewVersion} onSubmit={e => {
             e.preventDefault();
             const values = Object.fromEntries(new FormData(e.currentTarget));
             action({ ...values, op: "operationsDecision", area: section, decision: "verify_dispatch",
@@ -699,7 +701,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
             <summary>
               {service.auth.currentUser?.email || "Administrator"}
             </summary>
-            <button onClick={() => signOut(service.auth)}>Sign out</button>
+            <button onClick={() => leave(()=>signOut(service.auth))}>Sign out</button>
           </details>
         </header>
         <main>

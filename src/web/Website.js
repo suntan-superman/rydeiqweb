@@ -1,10 +1,11 @@
+import {UnsavedChanges} from './UnsavedChanges';
 import Appearance from './Appearance';
 import { onAuthStateChanged } from 'firebase/auth';
 import { workspace } from './workspaceService';
 import React, { lazy, Suspense, useEffect, useState } from 'react';
 import {
-  BrowserRouter,
-  Routes,
+  createBrowserRouter, RouterProvider,
+  createRoutesFromElements,
   Route,
   Link,
   NavLink,
@@ -313,9 +314,9 @@ function Standard() {
     <Navigate to="/for-riders" replace />
   );
 }
-function Base() {
+function routes() {
   return (
-    <Routes>
+    <>
       <Route element={<Frame />}>
         <Route index element={<Home />} />
         {pages.map((item) => (
@@ -358,15 +359,8 @@ function Base() {
         path="*"
         element={<Navigate to="/" replace />}
       />
-    </Routes>
+    </>
   );
 }
-export default function Website() {
-  return (
-    <BrowserRouter>
-      <Suspense fallback={<p role="status">Loading AnyRyde…</p>}>
-        <Base />
-      </Suspense>
-    </BrowserRouter>
-  );
-}
+const router=createBrowserRouter([{id:"guarded-site",element:<UnsavedChanges><Suspense fallback={<p role="status">Loading AnyRyde…</p>}><Outlet /></Suspense></UnsavedChanges>,children:createRoutesFromElements(routes())}]);
+export default function Website(){return <RouterProvider router={router}/>;}

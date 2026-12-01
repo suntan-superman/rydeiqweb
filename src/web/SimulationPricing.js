@@ -1,3 +1,4 @@
+import {useDirty} from './UnsavedChanges';
 import React,{useEffect,useState} from 'react';
 const usd=n=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(n/100);
 function Facts({value}){
@@ -5,17 +6,19 @@ function Facts({value}){
 }
 export function SettlementDetail({service,id,driver}){
   const [data,D]=useState(null),[error,E]=useState(''),[reason,R]=useState(''),[reload,F]=useState(0);
+  useDirty(!!reason);
   useEffect(()=>{let alive=true;D(null);E('');service.call({op:driver?'feeDriver':'feeRide',id}).then(v=>alive&&D(v)).catch(e=>alive&&E(e.message));return()=>{alive=false;};},[service,id,driver,reload]);
   return <details><summary>Simulated {driver?'fee qualification':'settlement and adjustments'}</summary><Facts value={data&&Object.fromEntries(Object.entries(data).filter(([k])=>k!=='canAdjust'))}/>
-    {data?.canAdjust&&!data.adjustment&&<label>Adjustment reason<input value={reason} onChange={e=>R(e.target.value)}/><button disabled={!reason.trim()} onClick={async()=>{if(!window.confirm('Record a full simulated refund?'))return;try{await service.call({op:'feeAdjustment',id,reason});F(n=>n+1);}catch(e){E(e.message);}}}>Record simulated refund</button></label>}{error&&<p role="alert">{error}</p>}</details>;
+    {data?.canAdjust&&!data.adjustment&&<label>Adjustment reason<input value={reason} onChange={e=>R(e.target.value)}/><button disabled={!reason.trim()} onClick={async()=>{if(!window.confirm('Record a full simulated refund?'))return;try{await service.call({op:'feeAdjustment',id,reason});R('');F(n=>n+1);}catch(e){E(e.message);}}}>Record simulated refund</button></label>}{error&&<p role="alert">{error}</p>}</details>;
 }
 export default function SimulationPricing({service}){
   const [state,S]=useState(null),[raw,V]=useState(''),[reason,R]=useState(''),[error,E]=useState(''),[revision,F]=useState(0);
+  useDirty(!!state&&(!!reason||raw!==JSON.stringify(state.draft||state.current,null,2)));
   const [fare,A]=useState(18),[cost,C]=useState(.5),[fixed,X]=useState(2000),[pct,P]=useState(2.9),[charge,H]=useState(.30);
   const today=new Date().toISOString().slice(0,10);
   const [from,B]=useState(today),[through,T]=useState(today),[metrics,M]=useState(null),[market,G]=useState("all");
   useEffect(()=>{let alive=true;service.call({op:'feeRead'}).then(v=>{if(alive){S(v);V(JSON.stringify(v.draft||v.current,null,2));}}).catch(e=>alive&&E(e.message));return()=>{alive=false;};},[service,revision]);
-  async function save(op){try{if(op==='feePublish'&&!window.confirm('Publish this simulation policy for future bids?'))return;await service.call({op,previous:state.current?.version||null,policy:JSON.parse(raw),reason});F(n=>n+1);E('');}catch(e){E(e.message);}}
+  async function save(op){try{if(op==='feePublish'&&!window.confirm('Publish this simulation policy for future bids?'))return;await service.call({op,previous:state.current?.version||null,policy:JSON.parse(raw),reason});R('');F(n=>n+1);E('');}catch(e){E(e.message);}}
   const plan=state?.current?.services.standard||state?.current?.defaultSchedule;
   return <><h2>Standard rides · simulation</h2>{plan&&<><p>{state.current.version} · Minimum fee {usd(plan.floor)} · Minimum bid {usd(plan.minimum)}. Drivers set their fare.</p>
   {plan.tiers.map(t=><p key={t.name}>{t.name} · {t.bps/100}% · {t.rides} rides or {usd(t.gross)} gross in 30 days</p>)}

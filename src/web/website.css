@@ -458,3 +458,7 @@
 .ops-shell .account-review{padding:18px 20px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:12px}
 .account-review h2{font-size:21px;margin:0 0 12px}.account-review>label{display:grid;gap:4px;max-width:260px}.account-review article{margin:10px 0}.account-review button{margin:4px 8px 4px 0}
 @media(max-width:760px){.arweb .bar{gap:8px;display:grid;grid-template-columns:1fr auto auto}.arweb .bar .menu{grid-column:3;width:auto}.arweb .bar nav{grid-column:1/-1}.arweb .bar .appearance{font-size:0}.arweb .bar .appearance select{font-size:14px}}
+
+dialog:has(#unsaved-title){max-width:min(420px,90vw);padding:24px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:12px}
+dialog:has(#unsaved-title)::backdrop{background:#10232299}
+#unsaved-title{font-size:21px;margin:0}dialog:has(#unsaved-title) button{padding:9px 14px;border:1px solid var(--line);border-radius:7px;cursor:pointer}

@@ -1,3 +1,4 @@
+import {useDirty,useLeave} from './UnsavedChanges';
 import React, { useEffect, useState } from 'react';
 import { Link, useOutletContext } from 'react-router-dom';
 import {
@@ -144,6 +145,7 @@ function Wizard({ service, user, role }) {
       live = false;
     };
   }, [service, user.uid, role, last, reload]);
+  useDirty(!!record && JSON.stringify(fields)!==JSON.stringify(record.fields));
   const change = (key, value) => {
     setFields((v) => ({ ...v, [key]: value }));
     setMessage('Unsaved changes');
@@ -416,6 +418,7 @@ function Wizard({ service, user, role }) {
   );
 }
 export default function Workspace({ mode }) {
+  const leave=useLeave();
   const { service, user, access, error } = useOutletContext();
   const admin = mode.startsWith('admin'),
     login = mode === 'login' || mode === 'account',
@@ -435,7 +438,7 @@ export default function Workspace({ mode }) {
                 : 'Rider registration'}
         </h1>
         {user && (
-          <button className="secondary" onClick={() => signOut(service.auth)}>
+          <button className="secondary" onClick={() => leave(()=>signOut(service.auth))}>
             Sign out
           </button>
         )}

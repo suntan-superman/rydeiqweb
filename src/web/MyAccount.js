@@ -1,3 +1,5 @@
+import ProfilePicture from './ProfilePicture';
+import {useDirty,useLeave} from './UnsavedChanges';
 import React, { useCallback, useEffect, useState } from "react";
 import { sendPasswordResetEmail, sendEmailVerification } from "firebase/auth";
 import { Link, useSearchParams } from "react-router-dom";
@@ -137,7 +139,7 @@ const fuelTypes = [
   "Other",
   "Unknown",
 ];
-function MenuField({ service, level, params, value, onChange, disabled }) {
+function MenuField({ service, level, params, value, onChange, disabled, reportModels }) {
   const key = JSON.stringify(params);
   const [result, setResult] = useState(null),
     [attempt, retry] = useState(0);
@@ -157,7 +159,7 @@ function MenuField({ service, level, params, value, onChange, disabled }) {
         .then((v) => {
           const options = Array.isArray(v) ? v : v.options;
           menuCache.set(cacheKey, options);
-          if (live) setResult({ options, cached: v.cached });
+          if (live){setResult({ options, cached: v.cached });if(reportModels)reportModels({key,options});}
         })
         .catch(() => {
           if (live)
@@ -170,7 +172,7 @@ function MenuField({ service, level, params, value, onChange, disabled }) {
     return () => {
       live = false;
     };
-  }, [service, level, key, disabled, attempt]);
+  }, [service, level, key, disabled, attempt,reportModels]);
   const options = result?.options || [];
   return (
     <label>
@@ -220,6 +222,9 @@ function VehicleCatalogue({ service, car, setCar, onSelect, epaId }) {
   const [detail, setDetail] = useState(null),
     [detailRetry, retryDetails] = useState(0);
   const { year, make, model } = car;
+  const [models,reportModels]=useState(null);
+  const listed=models?.key===JSON.stringify({year,make}) && models.options.some(entry=>entry.value===model);
+
   useEffect(() => {
     let live = true;
     setDetail(null);
@@ -292,7 +297,8 @@ function VehicleCatalogue({ service, car, setCar, onSelect, epaId }) {
                   service={service}
                   level={level}
                   params={Object.fromEntries(parents.map((k) => [k, car[k]]))}
-                  disabled={parents.some((k) => !car[k])}
+                  reportModels={level==="model"?reportModels:undefined}
+                  disabled={parents.some((k) => !car[k]) || (level==="options"&&!listed)}
                   value={level === "options" ? epaId : car[level]}
                   onChange={(value, label) => {
                     if (level === "options") {
@@ -311,6 +317,7 @@ function VehicleCatalogue({ service, car, setCar, onSelect, epaId }) {
             })}
           </>
         )}
+        {!manual&&model&&models?.key===JSON.stringify({year,make})&&!listed&&<p>“{model}” is your registered model. Select the matching EPA model variant above to see its engines and transmissions.</p>}
         {select("state", jurisdictions)}
         <label>
           License plate
@@ -410,6 +417,7 @@ export function ReviewQueue({ service }) {
     [reasons, R] = useState({}),
     [msg, M] = useState(""),
     [busy, B] = useState(false);
+  useDirty(Object.values(reasons).some(Boolean));
   async function decide(item, status) {
     if (busy || !window.confirm("Mark this submission " + status + "?")) return;
     B(true);
@@ -524,6 +532,7 @@ export function ReviewQueue({ service }) {
   );
 }
 export default function MyAccount({ service, user, access }) {
+  const leave=useLeave(); const [query]=useSearchParams();
   const fetcher = useCallback(
     () => service.call({ op: "accountIdentity" }),
     [service],
@@ -544,7 +553,7 @@ export default function MyAccount({ service, user, access }) {
       {identity.driver && identity.rider && (
         <label>
           Account view
-          <select value={role} onChange={(e) => choose(e.target.value)}>
+          <select value={role} onChange={(e) => {const next=e.target.value;leave(()=>choose(next));}}>
             <option>driver</option>
             <option>rider</option>
           </select>
@@ -557,7 +566,7 @@ export default function MyAccount({ service, user, access }) {
         </p>
       )}
       {role ? (
-        <Workspace key={role} {...{ role, service, user }} />
+        <Workspace key={role+"-"+(query.get("section")||"Overview")} {...{ role, service, user }} />
       ) : (
         <p>
           No rider or driver membership is confirmed.{" "}
@@ -589,9 +598,7 @@ function Workspace({ role, service, user }) {
       next.set("section", value);
       return next;
     });
-    M("");
-    C(null);
-    setRenewing(false);
+
   }
   const [renewing, setRenewing] = useState(false);
   const [rev, R] = useState(0),
@@ -693,23 +700,19 @@ function Workspace({ role, service, user }) {
   }, [profile]);
   const [epaId, setEpaId] = useState("");
 
+  const leave=useLeave();
+  const [baseline,setBaseline]=useState(null),[photoDirty,setPhotoDirty]=useState(false),[savedPhoto,setSavedPhoto]=useState("");
   function editVehicle(v) {
     V(v.id);
-    setEpaId(
-      (v.id === fleet.active ? econ?.selection?.id : null) ||
-        v.selection?.id ||
-        "",
-    );
-    C({
-      ...emptyCar,
-      ...(v.id === fleet.active
-        ? Object.fromEntries(
-            Object.keys(emptyCar).map((k) => [k, profile?.fields?.[k] || ""]),
-          )
-        : {}),
-      ...v.fields,
-    });
+    const pending=fleet.items.find(i=>i.kind==="vehicle"&&i.vehicle===v.id&&i.status==="pending");
+    const selection=pending?.selection?.id || (v.id===fleet.active?econ?.selection?.id:null)||v.selection?.id||"";
+    const fields={...emptyCar,...(v.id===fleet.active?Object.fromEntries(Object.keys(emptyCar).map(k=>[k,profile?.fields?.[k]||""])):{}),...v.fields,...pending?.fields};
+    setEpaId(selection);C(fields);setBaseline({fields,selection});
   }
+  const pendingVehicle=fleet?.items.find(i=>i.kind==="vehicle"&&i.vehicle===vehicle&&i.status==="pending");
+  const personalDirty=!!profile&&displayName!==(profile.displayName||profile.fields.name||"");
+  const prefDirty=!!profile&&Object.entries(prefs).some(([k,v])=>String(v)!==String(profile.savedSettings?.[k]??(k==="efficiency"?econ?.manualEfficiency:null)??""));
+  useDirty((section==="Personal profile"&&(photoDirty||personalDirty))||(["Operating expenses","Saved places"].includes(section)&&prefDirty)||(section==="My vehicles"&&car&&baseline&&(epaId!==baseline.selection||Object.keys(emptyCar).some(k=>car[k]!==baseline.fields[k])))||(section==="Documents"&&renewing&&!!(file||start||end)));
   const current = fleet?.vehicles.find((v) => v.id === vehicle);
   const status = (i) => i.status + (i.reason ? " · " + i.reason : "");
   return (
@@ -729,8 +732,6 @@ function Workspace({ role, service, user }) {
             aria-current={s === section ? "page" : undefined}
             onClick={() => {
               S(s);
-              M("");
-              C(null);
             }}
           >
             <span aria-hidden="true">
@@ -835,7 +836,8 @@ function Workspace({ role, service, user }) {
                   onChange={(e) => setDisplayName(e.target.value)}
                 />
               </label>
-              <button disabled={busy}>Save display name</button>
+              {photoDirty&&<small>Save your picture before saving your display name.</small>}
+              <button disabled={busy||photoDirty||!personalDirty}>Save display name</button>
             </form>
             <dl>
               <dt>Registered name</dt>
@@ -849,9 +851,7 @@ function Workspace({ role, service, user }) {
               </dd>
             </dl>
 
-            {profile.profilePhoto && (
-              <img src={profile.profilePhoto} alt="Profile" width="80" />
-            )}
+            <ProfilePicture service={service} photo={savedPhoto||profile.profilePhoto||user.photoURL} onDirty={setPhotoDirty} onSaved={setSavedPhoto}/>
             <p>
               For a change to verified identity or phone,{" "}
               <Link to="/support">contact support</Link>.
@@ -872,7 +872,7 @@ function Workspace({ role, service, user }) {
                   <>
                     <button
                       onClick={() => {
-                        editVehicle(v);
+                        leave(()=>editVehicle(v));
                       }}
                     >
                       Edit vehicle
@@ -922,9 +922,9 @@ function Workspace({ role, service, user }) {
             ))}
             <button
               onClick={() => {
-                V(crypto.randomUUID());
+                leave(()=>{V(crypto.randomUUID());setBaseline({fields:{...emptyCar},selection:""});
                 setEpaId("");
-                C({ ...emptyCar });
+                C({ ...emptyCar });});
               }}
             >
               Add vehicle
@@ -945,6 +945,7 @@ function Workspace({ role, service, user }) {
                         "plate",
                         "state",
                         "seats",
+                        "fuel",
                       ].every(
                         (k) =>
                           String(car[k] || "") === String(original[k] || ""),
@@ -971,13 +972,15 @@ function Workspace({ role, service, user }) {
                   }, "Vehicle update saved. Material changes appear in review history.");
                 }}
               >
+                {pendingVehicle&&<p role="status">These saved changes are awaiting administrator review. Your approved vehicle remains active.</p>}
+                <fieldset disabled={!!pendingVehicle}>
                 <VehicleCatalogue
                   {...{ service, car }}
                   setCar={C}
                   onSelect={setEpaId}
                   epaId={epaId}
                 />
-                <button disabled={busy}>Save vehicle</button>
+                <button disabled={busy||!!pendingVehicle}>Save vehicle</button></fieldset>
               </form>
             )}
           </>
@@ -1000,8 +1003,7 @@ function Workspace({ role, service, user }) {
                       <select
                         value={vehicle}
                         onChange={(e) => {
-                          V(e.target.value);
-                          setRenewing(false);
+                          const value=e.target.value;leave(()=>{V(value);setRenewing(false);U(null);A("");Z("");});
                         }}
                       >
                         {fleet.vehicles
@@ -1081,11 +1083,11 @@ function Workspace({ role, service, user }) {
                             disabled={!!pending}
                             className="secondary"
                             onClick={() => {
-                              T(c.type);
+                              leave(()=>{T(c.type);
                               U(null);
                               A("");
                               Z("");
-                              setRenewing(true);
+                              setRenewing(true);});
                             }}
                           >
                             Renew / upload
@@ -1156,7 +1158,7 @@ function Workspace({ role, service, user }) {
                 <button
                   type="button"
                   className="secondary"
-                  onClick={() => setRenewing(false)}
+                  onClick={() => leave(()=>{setRenewing(false);U(null);A("");Z("");})}
                 >
                   Cancel
                 </button>
@@ -1245,9 +1247,7 @@ function Workspace({ role, service, user }) {
             <button
               className="secondary"
               onClick={() => {
-                const car = fleet?.vehicles.find((v) => v.id === fleet.active);
                 S("My vehicles");
-                if (car) editVehicle(car);
               }}
             >
               Manage active vehicle
