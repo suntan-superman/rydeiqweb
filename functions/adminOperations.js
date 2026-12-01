@@ -590,7 +590,7 @@ async function handle(input, context, workspace) {
     if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/.test(uid)) fail('invalid-argument', 'Invalid driver reference.');
     const [profile, presence, application, portrait, fleet] = await Promise.all([
       db.doc('driverDiscovery/' + uid).get(),
-      db.doc('opsDriverPresence/' + uid).get(),
+      admin.firestore().doc('opsDriverPresence/' + uid).get(),
       db.doc('driverApplications/' + uid).get(),
       db.doc('accountPortraits/' + uid).get(),
       db.collection('accountFleet/' + uid + '/vehicles').limit(30).get(),

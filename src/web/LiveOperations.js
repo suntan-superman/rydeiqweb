@@ -31,6 +31,7 @@ export default function LiveOperations({ service, navigate, records }) {
   const [drivers, setDrivers] = useState([]), [selected, setSelected] = useState(null), [details, setDetails] = useState(null);
   const [mapError, setMapError] = useState(''), [dataError, setDataError] = useState(''), [search, setSearch] = useState(''), [filter, setFilter] = useState('all');
   const [expanded, setExpanded] = useState(false), [now, setNow] = useState(Date.now());
+  const [mapReady, setMapReady] = useState(false);
   const [theme, setTheme] = useState(document.documentElement.dataset.theme || 'light');
   const themeRef = useRef(theme);
   themeRef.current = theme;
@@ -46,6 +47,7 @@ export default function LiveOperations({ service, navigate, records }) {
       if (!active) return;
       map.current = new maps.Map(host.current, { center: BAKERSFIELD, zoom: 11, mapTypeControl: false, streetViewControl: false,
         fullscreenControl: false, styles: themeRef.current === 'dark' ? [{ elementType: 'geometry', stylers: [{ color: '#172b2b' }] }, { elementType: 'labels.text.fill', stylers: [{ color: '#c7d9d2' }] }, { elementType: 'labels.text.stroke', stylers: [{ color: '#172b2b' }] }] : [] });
+      setMapReady(true);
     }).catch(e => active && setMapError(e.message));
     return () => { active = false; markerStore.forEach(marker => marker.setMap(null)); markerStore.clear(); map.current = null; };
   }, [key]);
@@ -83,20 +85,17 @@ export default function LiveOperations({ service, navigate, records }) {
     });
     if (!fitted.current && shown.some(driver => Number.isFinite(driver.latitude) && Number.isFinite(driver.longitude))) {
       fitted.current = true;
-      const bounds = new window.google.maps.LatLngBounds();
-      shown.filter(driver => Number.isFinite(driver.latitude) && Number.isFinite(driver.longitude)).forEach(driver => bounds.extend({ lat: driver.latitude, lng: driver.longitude }));
-      map.current.fitBounds(bounds, 60);
-      if (shown.length === 1) map.current.setZoom(13);
+      const points = shown.filter(driver => Number.isFinite(driver.latitude) && Number.isFinite(driver.longitude));
+      if (points.length === 1) { map.current.setCenter({ lat: points[0].latitude, lng: points[0].longitude }); map.current.setZoom(13); }
+      else { const bounds = new window.google.maps.LatLngBounds(); points.forEach(driver => bounds.extend({ lat: driver.latitude, lng: driver.longitude })); map.current.fitBounds(bounds, 60); }
     }
-  }, [shown, now]);
+  }, [shown, now, mapReady]);
   function fit() {
     if (!map.current || !window.google?.maps) return;
     const points = shown.filter(d => Number.isFinite(d.latitude) && Number.isFinite(d.longitude));
     if (!points.length) { map.current.setCenter(BAKERSFIELD); map.current.setZoom(11); return; }
-    const bounds = new window.google.maps.LatLngBounds();
-    points.forEach(d => bounds.extend({ lat: d.latitude, lng: d.longitude }));
-    map.current.fitBounds(bounds, 60);
-    if (points.length === 1) map.current.setZoom(13);
+    if (points.length === 1) { map.current.setCenter({ lat: points[0].latitude, lng: points[0].longitude }); map.current.setZoom(13); }
+    else { const bounds = new window.google.maps.LatLngBounds(); points.forEach(d => bounds.extend({ lat: d.latitude, lng: d.longitude })); map.current.fitBounds(bounds, 60); }
   }
   async function toggleFull() {
     if (document.fullscreenElement) await document.exitFullscreen();
@@ -125,7 +124,7 @@ export default function LiveOperations({ service, navigate, records }) {
         {details?.uid === selected ? <><div className="ops-live-person">{details.photo ? <img alt="Driver" src={details.photo} /> : <div className="ops-live-avatar">{details.name?.slice(0, 1) || 'D'}</div>}<div><h3>{details.name || 'Driver'}</h3><p>{details.phone || 'Phone unavailable'}</p></div></div>
           <dl><dt>Application</dt><dd>{label(details.applicationStatus)}</dd><dt>Eligibility</dt><dd>{details.eligible ? 'Verified' : 'Not verified'}</dd><dt>Operational status</dt><dd>{label(statusOf(drivers.find(d => d.uid === selected) || {}, now))}</dd><dt>Last location</dt><dd>{when(drivers.find(d => d.uid === selected)?.updatedAt)}</dd></dl>
           <h4>Vehicle</h4><p>{[details.vehicle.year, details.vehicle.make, details.vehicle.model, details.vehicle.trim].filter(Boolean).join(' ') || details.vehicle.label || 'Vehicle unavailable'}</p>
-          <dl><dt>Plate</dt><dd>{[details.vehicle.plate, details.vehicle.state].filter(Boolean).join(' · ') || 'Unavailable'}</dd><dt>Passenger seats</dt><dd>{details.vehicle.seats ?? 'Unavailable'}</dd><dt>Fuel</dt><dd>{details.vehicle.fuel || 'Unavailable'}</dd><dt>Approval</dt><dd>{label(details.vehicle.status)}</dd><dt>Insurance</dt><dd>{label(details.vehicle.insuranceStatus)}</dd></dl>
+          <dl><dt>Plate</dt><dd>{[details.vehicle.plate, details.vehicle.state].filter(Boolean).join(' · ') || 'Unavailable'}</dd><dt>Passenger seats</dt><dd>{details.vehicle.seats ?? 'Unavailable'}</dd><dt>Fuel</dt><dd>{label(details.vehicle.fuel)}</dd><dt>Approval</dt><dd>{label(details.vehicle.status)}</dd><dt>Insurance</dt><dd>{label(details.vehicle.insuranceStatus)}</dd></dl>
           {details.vehicle.photo && <img className="ops-live-vehicle-photo" alt="Vehicle" src={details.vehicle.photo} />}
           {details.ride && <><h4>Active ride</h4><dl><dt>Reference</dt><dd>{details.ride.id}</dd><dt>Status</dt><dd>{label(details.ride.status)}</dd><dt>Pickup</dt><dd>{details.ride.pickup || 'Unavailable'}</dd><dt>Destination</dt><dd>{details.ride.destination || 'Unavailable'}</dd><dt>Accepted fare</dt><dd>{details.ride.fare == null ? 'Unavailable' : `$${(Number(details.ride.fare) / 100).toFixed(2)}`}</dd><dt>Created</dt><dd>{when(details.ride.createdAt)}</dd></dl></>}
           <div className="ops-live-links"><button onClick={() => navigate('Drivers', details.uid)}>Driver record</button><button onClick={() => navigate('Vehicles', records?.Vehicles?.find(v => v.plate === details.vehicle.plate)?.id)}>Vehicle record</button>{details.ride && <button onClick={() => navigate('Rides', 'simulation/' + details.ride.id)}>Ride record</button>}</div>

@@ -13,19 +13,19 @@ async function handle(input, context, workspace) {
       Object.keys(input).some(key => !['op', 'latitude', 'longitude', 'heading'].includes(key)))
     fail('invalid-argument', 'Valid coordinates required.');
   if (input.heading != null && !valid(input.heading, 0, 360)) fail('invalid-argument', 'Invalid heading.');
-  const member = await workspace.db.doc('members/' + uid).get();
-  if (member.get('role') !== 'driver') fail('permission-denied', 'Driver access required.');
+  const member = workspace.fixtureRole ? null : await workspace.db.doc('members/' + uid).get();
+  if ((workspace.fixtureRole || member?.get('role')) !== 'driver') fail('permission-denied', 'Driver access required.');
   const [profile, active] = await Promise.all([
     db.doc('driverDiscovery/' + uid).get(),
     workspace.db.doc('standardActiveDrivers/' + uid).get(),
   ]);
   if (!profile.exists || profile.get('online') !== true) {
-    await db.doc('opsDriverPresence/' + uid).delete();
+    await admin.firestore().doc('opsDriverPresence/' + uid).delete();
     return { online: false };
   }
   const rideId = active.get('rideId') || null;
   const ride = rideId ? await workspace.db.doc('rideRequests/' + rideId).get() : null;
-  await db.doc('opsDriverPresence/' + uid).set({
+  await admin.firestore().doc('opsDriverPresence/' + uid).set({
     latitude: input.latitude,
     longitude: input.longitude,
     heading: input.heading ?? null,
