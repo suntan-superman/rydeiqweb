@@ -60,7 +60,7 @@ async function sendEvent(key, uid, appRole, title, body, data = {}, requestSound
   const messages = activeDevices.map(doc => ({
     to: doc.get('token'), title, body, data: { ...data, eventId: event.id },
     channelId: requestSound ? 'ride-requests' : 'ride-updates',
-    sound: requestSound ? 'anyryde-request.wav' : 'default',
+    sound: requestSound ? 'anyryde_request.wav' : 'default',
     priority: 'high',
   }));
   if (!messages.length) { await event.update({ status: 'no-valid-devices' }); return false; }
