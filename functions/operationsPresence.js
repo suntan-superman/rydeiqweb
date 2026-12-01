@@ -7,7 +7,7 @@ const valid = (value, min, max) => typeof value === 'number' && Number.isFinite(
 async function handle(input, context, workspace) {
   const uid = context.auth?.uid;
   if (!uid) fail('unauthenticated', 'Sign in required.');
-  const db = workspace.profileDb;
+  const db = workspace.db;
   if (input.op !== 'driverPresence') fail('invalid-argument', 'Unknown operation.');
   if (!valid(input.latitude, -90, 90) || !valid(input.longitude, -180, 180) ||
       Object.keys(input).some(key => !['op', 'latitude', 'longitude', 'heading'].includes(key)))

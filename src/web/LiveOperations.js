@@ -3,6 +3,19 @@ import './liveOperations.css';
 
 const BAKERSFIELD = { lat: 35.3733, lng: -119.0187 };
 const STALE_MS = 120000;
+const DARK_MAP_STYLE = [
+  { elementType: 'geometry', stylers: [{ color: '#243b3e' }] },
+  { elementType: 'labels.text.fill', stylers: [{ color: '#d9e8e4' }] },
+  { elementType: 'labels.text.stroke', stylers: [{ color: '#14282a' }] },
+  { featureType: 'road', elementType: 'geometry', stylers: [{ color: '#5c7779' }] },
+  { featureType: 'road.highway', elementType: 'geometry', stylers: [{ color: '#8b8e78' }] },
+  { featureType: 'road', elementType: 'labels.text.fill', stylers: [{ color: '#eaf5f2' }] },
+  { featureType: 'poi', elementType: 'geometry', stylers: [{ color: '#2c4947' }] },
+  { featureType: 'poi', elementType: 'labels.text.fill', stylers: [{ color: '#d5e6d9' }] },
+  { featureType: 'poi.park', elementType: 'geometry', stylers: [{ color: '#28564a' }] },
+  { featureType: 'water', elementType: 'geometry', stylers: [{ color: '#21617a' }] },
+  { featureType: 'water', elementType: 'labels.text.fill', stylers: [{ color: '#d4ecf4' }] },
+];
 let mapsPromise;
 function loadMaps(key) {
   if (!key) return Promise.reject(Error('A browser Google Maps key is required.'));
@@ -52,12 +65,12 @@ export default function LiveOperations({ service, navigate }) {
     loadMaps(key).then(maps => {
       if (!active) return;
       map.current = new maps.Map(host.current, { center: BAKERSFIELD, zoom: 11, mapTypeControl: false, streetViewControl: false,
-        fullscreenControl: false, styles: themeRef.current === 'dark' ? [{ elementType: 'geometry', stylers: [{ color: '#172b2b' }] }, { elementType: 'labels.text.fill', stylers: [{ color: '#c7d9d2' }] }, { elementType: 'labels.text.stroke', stylers: [{ color: '#172b2b' }] }] : [] });
+        fullscreenControl: false, styles: themeRef.current === 'dark' ? DARK_MAP_STYLE : [] });
       setMapReady(true);
     }).catch(e => active && setMapError(e.message));
     return () => { active = false; markerStore.forEach(marker => marker.setMap(null)); markerStore.clear(); map.current = null; };
   }, [key]);
-  useEffect(() => { if (map.current) map.current.setOptions({ styles: theme === 'dark' ? [{ elementType: 'geometry', stylers: [{ color: '#172b2b' }] }, { elementType: 'labels.text.fill', stylers: [{ color: '#c7d9d2' }] }, { elementType: 'labels.text.stroke', stylers: [{ color: '#172b2b' }] }] : [] }); }, [theme]);
+  useEffect(() => { if (map.current) map.current.setOptions({ styles: theme === 'dark' ? DARK_MAP_STYLE : [] }); }, [theme]);
   useEffect(() => {
     const stop = service.subscribePresence(setDrivers, e => setDataError(e.message));
     const timer = setInterval(() => setNow(Date.now()), 15000);
@@ -73,6 +86,7 @@ export default function LiveOperations({ service, navigate }) {
     available: drivers.filter(d => statusOf(d, now) === 'available').length, stale: drivers.filter(d => statusOf(d, now) === 'stale').length }), [drivers, now]);
   const shown = useMemo(() => drivers.filter(d => (filter === 'all' || statusOf(d, now) === filter) &&
     (!search || [d.uid, d.driverName, d.vehicleLabel].some(value => String(value || '').toLowerCase().includes(search.toLowerCase())))), [drivers, filter, search, now]);
+  const withoutLocation = shown.filter(driver => !Number.isFinite(driver.latitude) || !Number.isFinite(driver.longitude));
   useEffect(() => {
     if (!map.current || !window.google?.maps) return;
     const visible = new Set(shown.map(d => d.uid));
@@ -126,6 +140,9 @@ export default function LiveOperations({ service, navigate }) {
     {mapError && <p role="alert" className="ops-live-error">Map: {mapError}</p>}
     {dataError && <p role="alert" className="ops-live-error">Driver updates: {dataError}</p>}
     <div className="ops-live-body"><div ref={host} className="ops-live-map" role="region" aria-label="Driver operations map" />
+      {withoutLocation.length > 0 && <div className="ops-live-unlocated"><strong>Online, location pending</strong>
+        {withoutLocation.map(driver => <button key={driver.uid} onClick={() => setSelected(driver.uid)}>{driver.driverName || driver.vehicleLabel || 'Driver'} · View status</button>)}
+      </div>}
       {selected && <aside className="ops-live-detail"><button className="ops-live-close" onClick={() => setSelected(null)} aria-label="Close driver details">×</button>
         {details?.uid === selected ? <><div className="ops-live-person">{details.photo ? <img alt="Driver" src={details.photo} /> : <div className="ops-live-avatar">{details.name?.slice(0, 1) || 'D'}</div>}<div><h3>{details.name || 'Driver'}</h3><p>{details.phone || 'Phone unavailable'}</p></div></div>
           <dl><dt>Application</dt><dd>{label(details.applicationStatus)}</dd><dt>Eligibility</dt><dd>{details.eligible ? 'Verified' : 'Not verified'}</dd><dt>Operational status</dt><dd>{label(statusOf(drivers.find(d => d.uid === selected) || {}, now))}</dd><dt>Last location</dt><dd>{when(drivers.find(d => d.uid === selected)?.updatedAt)}</dd></dl>

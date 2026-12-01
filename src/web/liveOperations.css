@@ -10,6 +10,8 @@
 .ops-live-controls :is(input, select, button) { min-height: 38px; }
 .ops-live-body { position: relative; display: flex; min-height: 540px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .ops-live-map { flex: 1; min-height: 540px; background: var(--surface); }
+.ops-live-unlocated { position: absolute; z-index: 2; top: 12px; left: 12px; display: grid; gap: 6px; max-width: min(290px, 50%); padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 3px 12px #0002; font-size: 13px; }
+.ops-live-unlocated button { text-align: left; }
 .ops-live-detail { width: min(360px, 42%); padding: 18px; overflow-y: auto; background: var(--surface); border-left: 1px solid var(--line); }
 .ops-live-person { display: flex; align-items: center; gap: 12px; }
 .ops-live-person img, .ops-live-avatar { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; }

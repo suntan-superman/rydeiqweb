@@ -588,13 +588,18 @@ async function handle(input, context, workspace) {
   if (input.op === 'operationsLiveDetail') {
     const uid = input.uid;
     if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/.test(uid)) fail('invalid-argument', 'Invalid driver reference.');
-    const [profile, presence, application, portrait, fleet] = await Promise.all([
-      db.doc('driverDiscovery/' + uid).get(),
+    const accountDb = admin.firestore();
+    const [accountProfile, simulatedProfile, presence, accountApplication, simulatedApplication, portrait, fleet] = await Promise.all([
+      accountDb.doc('driverDiscovery/' + uid).get(),
+      simulation.doc('driverDiscovery/' + uid).get(),
       admin.firestore().doc('opsDriverPresence/' + uid).get(),
-      db.doc('driverApplications/' + uid).get(),
-      db.doc('accountPortraits/' + uid).get(),
-      db.collection('accountFleet/' + uid + '/vehicles').limit(30).get(),
+      accountDb.doc('driverApplications/' + uid).get(),
+      simulation.doc('driverApplications/' + uid).get(),
+      accountDb.doc('accountPortraits/' + uid).get(),
+      accountDb.collection('accountFleet/' + uid + '/vehicles').limit(30).get(),
     ]);
+    const profile = accountProfile.exists ? accountProfile : simulatedProfile;
+    const application = accountApplication.exists ? accountApplication : simulatedApplication;
     if (!profile.exists || !presence.exists) fail('not-found', 'Driver is no longer on the map.');
     const p = profile.data(), a = application.data() || {}, present = presence.data();
     const v = fleet.docs.find(item => item.id === p.vehicleId)?.data() || {};
@@ -608,7 +613,7 @@ async function handle(input, context, workspace) {
         (typeof p.publicPhotoUrl === 'string' && /^https:\/\//.test(p.publicPhotoUrl) ? p.publicPhotoUrl : null),
       applicationStatus: reviewStatus(a),
       eligible: p.eligible === true,
-      online: p.online === true,
+      online: present.online === true,
       vehicle: { id: p.vehicleId || '', label: v.label || p.publicVehicleLabel || '', status: v.status || '',
         year: v.fields?.year || '', make: v.fields?.make || '', model: v.fields?.model || '',
         trim: v.fields?.trim || '', plate: v.fields?.plate || p.publicLicensePlate || '',
