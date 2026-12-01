@@ -431,7 +431,7 @@ export function ReviewQueue({ service }) {
     }
   }
   return (
-    <section>
+    <section className="account-review">
       <h2>Vehicle and credential reviews</h2>
       <label>
         Status

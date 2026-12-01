@@ -449,3 +449,12 @@
 [data-theme=dark] :is(.ops-shell,.arweb) :is(label,small,dt,th,figcaption,summary){color:var(--muted)}
 [data-theme=dark] .arweb .btn,[data-theme=dark] .workspace button{background:#18685e;color:#fff}
 .arweb :focus-visible,.ops-shell :focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+
+[data-theme=dark] :is(.hero,.intro,.cards,.band) p,[data-theme=dark] :is(.muted,.sectionhead span){color:var(--muted)}
+[data-theme=dark] :is(.band,.pilot,.ops-table th){background:var(--selected);color:var(--text)}
+[data-theme=dark] :is(.art figcaption,.metric,.ops-metrics button,.ops-table,.ops-filters){background:var(--surface);color:var(--text);border-color:var(--line)}
+[data-theme=dark] :is(.ops-fields dt,.ops-metrics span,.ops-muted,.ops-empty){color:var(--muted)}
+[data-theme=dark] .workspace [role=alert]{background:var(--surface);color:var(--danger);border-color:var(--danger)}
+.ops-shell .account-review{padding:18px 20px;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:12px}
+.account-review h2{font-size:21px;margin:0 0 12px}.account-review>label{display:grid;gap:4px;max-width:260px}.account-review article{margin:10px 0}.account-review button{margin:4px 8px 4px 0}
+@media(max-width:760px){.arweb .bar{gap:8px;display:grid;grid-template-columns:1fr auto auto}.arweb .bar .menu{grid-column:3;width:auto}.arweb .bar nav{grid-column:1/-1}.arweb .bar .appearance{font-size:0}.arweb .bar .appearance select{font-size:14px}}
