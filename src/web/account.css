@@ -77,6 +77,26 @@
   padding: 10px 12px;
   font-weight: 550;
 }
+.account-shell .account-layout nav button svg { flex: none; }
+.account-overview { display: grid; gap: 14px; }
+.account-overview .overview-card { padding: 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.account-overview .overview-card h3 { margin: 0 0 8px; }
+.account-overview .overview-card p { margin: 4px 0 10px; }
+.overview-profile, .overview-agreement { display: flex; align-items: center; gap: 16px; }
+.overview-agreement { justify-content: space-between; }
+.overview-avatar { width: 64px; height: 64px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--selected); overflow: hidden; }
+.overview-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.overview-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 14px; }
+.overview-grid .overview-card button { display: block; margin-top: 10px; }
+.overview-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.overview-list { display: grid; gap: 6px; }
+.overview-submission, .overview-credential { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
+.overview-submission { width: 100%; justify-content: space-between; text-align: left; color: var(--text); background: transparent; border-right: 0; border-bottom: 0; border-left: 0; cursor: pointer; }
+.overview-submission span { display: grid; gap: 3px; }
+.overview-submission small, .overview-credential span { color: var(--muted); }
+.overview-credential strong { min-width: 145px; }
+.overview-credential span { flex: 1; }
+@media (max-width: 900px) { .overview-grid { grid-template-columns: 1fr; } .overview-credential { flex-wrap: wrap; } }
 .account-shell nav button span {
   width: 20px;
   text-align: center;

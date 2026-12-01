@@ -1,4 +1,6 @@
 import ProfilePicture from './ProfilePicture';
+import AccountIcon from './AccountIcon';
+import AccountOverview from './AccountOverview';
 import { useConfirmAction } from './ConfirmAction';
 import {useDirty,useLeave} from './UnsavedChanges';
 import React, { useCallback, useEffect, useState } from "react";
@@ -627,6 +629,12 @@ function Workspace({ role, service, user }) {
     [econ, E] = useState(null),
     [rows, H] = useState(null),
     [problem, P] = useState("");
+  useEffect(() => {
+    const submission = params.get("submission");
+    if (submission && fleet?.items?.some((item) => item.id === submission)) {
+      document.getElementById("submission-" + submission)?.scrollIntoView({ block: "center" });
+    }
+  }, [params, fleet, section]);
   const [prefs, Q] = useState({}),
     [car, C] = useState(null),
     [vehicle, V] = useState(""),
@@ -749,22 +757,7 @@ function Workspace({ role, service, user }) {
               S(s);
             }}
           >
-            <span aria-hidden="true">
-              {
-                {
-                  Overview: "⌂",
-                  "Personal profile": "◉",
-                  "My vehicles": "◇",
-                  Documents: "▤",
-                  "Operating expenses": "▦",
-                  Earnings: "$",
-                  "Ride history": "◷",
-                  "Security and support": "ⓘ",
-                  "Saved places": "⌖",
-                  Wallet: "▣",
-                }[s]
-              }
-            </span>
+            <AccountIcon name={s} />
             {s}
           </button>
         ))}
@@ -783,54 +776,7 @@ function Workspace({ role, service, user }) {
         )}
         {msg && <p role="status">{msg}</p>}
         {!profile && !error && <p>Loading profile…</p>}
-        {profile && section === "Overview" && (
-          <>
-            <h3>
-              {profile.displayName ||
-                profile.fields.name ||
-                user.displayName ||
-                "Your profile"}
-            </h3>
-            <p>
-              {role} · {profile.status}
-            </p>
-            {driver && (
-              <>
-                <p>
-                  Dispatch requirements:{" "}
-                  {profile.outstanding?.join(", ") ||
-                    "No recorded dispatch blockers"}
-                </p>
-                <p>
-                  Active vehicle:{" "}
-                  {fleet?.vehicles.find((v) => v.id === fleet.active)?.label ||
-                    "Unconfirmed"}
-                </p>
-                <p>
-                  Agreement ·{" "}
-                  {profile.agreementRecorded
-                    ? "Acceptance recorded"
-                    : "No acceptance recorded"}
-                </p>
-                {fleet?.credentials
-                  .filter((c) => c.expires)
-                  .map((c) => (
-                    <small key={c.type}>
-                      {labels[c.type]} · expires {c.expires}{" "}
-                    </small>
-                  ))}
-                <button onClick={() => S("Documents")}>
-                  Review credentials and renewals
-                </button>
-                <p>
-                  {fleet?.items.filter((i) => i.status === "pending").length ??
-                    "…"}{" "}
-                  items awaiting review
-                </p>
-              </>
-            )}
-          </>
-        )}
+        {profile && section === "Overview" && (<AccountOverview profile={profile} user={user} role={role} fleet={fleet} onSection={S} onSubmission={(item) => setParams({ section: item.kind === "vehicle" ? "My vehicles" : "Documents", submission: item.id })} />)}
         {profile && section === "Personal profile" && (
           <>
             <form
@@ -1208,7 +1154,7 @@ function Workspace({ role, service, user }) {
                 i.kind === (section === "Documents" ? "document" : "vehicle"),
             )
             .map((i) => (
-              <p key={i.id}>
+              <p key={i.id} id={"submission-" + i.id}>
                 {labels[i.type] ||
                   [i.fields?.year, i.fields?.make, i.fields?.model].join(
                     " ",
@@ -1393,3 +1339,4 @@ function Workspace({ role, service, user }) {
     </div>
   );
 }
+
