@@ -2,11 +2,13 @@ import {useDirty,useLeave} from './UnsavedChanges';
 import Appearance from './Appearance';
 import { ReviewQueue } from './MyAccount';
 import SimulationPricing,{SettlementDetail} from './SimulationPricing';
+import LiveOperations from './LiveOperations';
 import React, { useEffect, useState } from "react";
 import { signOut } from "firebase/auth";
 import "./operations.css";
 
 const sections = [
+  "Live Operations",
   "Overview",
   "Applications",
   "Reviews",
@@ -194,7 +196,7 @@ const metrics = [
   ],
 ];
 const blank = {
-  section: "Overview",
+  section: "Live Operations",
   filter: "all",
   search: "",
   from: "",
@@ -235,7 +237,9 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
     [refresh, F] = useState(0);
   const leave=useLeave();const [formDirty,setFormDirty]=useState(false);useDirty(!!note||formDirty);
   const [confirm, C] = useState("");
+  const needsOperations = view.section !== 'Live Operations';
   useEffect(() => {
+    if (!needsOperations) return;
     let active = true;
     service
       .call({ op: "operations" })
@@ -249,7 +253,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
     return () => {
       active = false;
     };
-  }, [service, refresh]);
+  }, [service, refresh, needsOperations]);
   const { section, filter, search, from, to, rider, driver, page, id } = view;
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -705,12 +709,13 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
           </details>
         </header>
         <main>
-          <div className="ops-heading">
+          {section !== 'Live Operations' && <div className="ops-heading">
             <h1>{title(section)}</h1>
             <button onClick={() => F((n) => n + 1)}>Refresh</button>
-          </div>
+          </div>}
           {error && <p role="alert">{error}</p>}
-          {!data && !error && <p role="status">Loading operations…</p>}
+          {section === 'Live Operations' && <LiveOperations service={service} records={data} navigate={(area, recordId) => go(area, 'all', recordId || null)} />}
+          {section !== 'Live Operations' && !data && !error && <p role="status">Loading operations…</p>}
           {data &&
             (record ? (
               details()

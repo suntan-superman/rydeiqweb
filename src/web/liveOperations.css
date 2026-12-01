@@ -1,0 +1,35 @@
+.ops-live { display: grid; gap: 12px; color: var(--text); }
+.ops-live-toolbar, .ops-live-controls, .ops-live-stats, .ops-live-legend { display: flex; align-items: center; gap: 12px; }
+.ops-live-toolbar { justify-content: space-between; }
+.ops-live-toolbar h2 { margin: 0; font-size: 24px; }
+.ops-live-toolbar p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+.ops-live-stats > div { display: flex; align-items: baseline; gap: 7px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.ops-live-stats strong { font-size: 20px; }
+.ops-live-stats span, .ops-live-legend { color: var(--muted); font-size: 13px; }
+.ops-live-controls input { flex: 1; max-width: 300px; }
+.ops-live-controls :is(input, select, button) { min-height: 38px; }
+.ops-live-body { position: relative; display: flex; min-height: 540px; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.ops-live-map { flex: 1; min-height: 540px; background: var(--surface); }
+.ops-live-detail { width: min(360px, 42%); padding: 18px; overflow-y: auto; background: var(--surface); border-left: 1px solid var(--line); }
+.ops-live-person { display: flex; align-items: center; gap: 12px; }
+.ops-live-person img, .ops-live-avatar { width: 50px; height: 50px; border-radius: 50%; object-fit: cover; }
+.ops-live-avatar { display: grid; place-items: center; background: var(--selected); }
+.ops-live-person h3 { margin: 0; font-size: 18px; }
+.ops-live-person p { margin: 4px 0; }
+.ops-live-detail dl { display: grid; grid-template-columns: 105px 1fr; gap: 8px; font-size: 13px; }
+.ops-live-detail dt { color: var(--muted); }
+.ops-live-detail dd { margin: 0; overflow-wrap: anywhere; }
+.ops-live-detail h4 { margin: 20px 0 8px; }
+.ops-live-close { float: right; }
+.ops-live-vehicle-photo { width: 100%; max-height: 160px; object-fit: contain; }
+.ops-live-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.ops-live-legend { flex-wrap: wrap; }
+.ops-live-legend span { display: flex; align-items: center; gap: 5px; }
+.ops-live-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.ops-live-legend .active { background: #229c6c; }
+.ops-live-legend .available { background: #f2c94c; }
+.ops-live-legend .stale { background: #929b9b; }
+.ops-live-error { color: var(--danger); }
+.ops-live-expanded { position: fixed; inset: 0; z-index: 1000; padding: 14px; background: var(--surface); grid-template-rows: auto auto auto minmax(0, 1fr) auto; overflow: auto; }
+.ops-live-expanded .ops-live-body, .ops-live-expanded .ops-live-map { min-height: 0; height: 100%; }
+@media (max-width: 800px) { .ops-live-stats, .ops-live-controls { flex-wrap: wrap; } .ops-live-body { min-height: 430px; } .ops-live-map { min-height: 430px; } .ops-live-detail { position: absolute; inset: auto 0 0; width: 100%; max-height: 45%; border-left: 0; border-top: 1px solid var(--line); } }

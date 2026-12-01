@@ -1,6 +1,7 @@
 import { initializeApp, getApps } from 'firebase/app';
 import { getAuth } from 'firebase/auth';
 import { getFunctions, httpsCallable } from 'firebase/functions';
+import { getFirestore, collection, query, where, limit, onSnapshot } from 'firebase/firestore';
 import {
   getStorage,
   connectStorageEmulator,
@@ -38,6 +39,12 @@ export function workspace() {
         auth: cfg.auth,
         local,
         call: async (data) => (await call(data)).data,
+        subscribePresence: (onData, onError) => onSnapshot(
+          query(collection(getFirestore(app), 'opsDriverPresence'), where('online', '==', true), limit(200)),
+          snapshot => onData(snapshot.docs.map(doc => ({ uid: doc.id, ...doc.data(),
+            updatedAt: doc.get('updatedAt')?.toMillis?.() || null }))),
+          onError,
+        ),
         upload: async (uid, key, file) => {
           const ext = {
             'application/pdf': 'pdf',

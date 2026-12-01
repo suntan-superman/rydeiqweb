@@ -585,6 +585,42 @@ async function handle(input, context, workspace) {
       ? fixtureRole === "admin"
       : await isAccountAdmin(context.auth);
   if (!authorized) fail("permission-denied", "Administrator access required.");
+  if (input.op === 'operationsLiveDetail') {
+    const uid = input.uid;
+    if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/.test(uid)) fail('invalid-argument', 'Invalid driver reference.');
+    const [profile, presence, application, portrait, fleet] = await Promise.all([
+      db.doc('driverDiscovery/' + uid).get(),
+      db.doc('opsDriverPresence/' + uid).get(),
+      db.doc('driverApplications/' + uid).get(),
+      db.doc('accountPortraits/' + uid).get(),
+      db.collection('accountFleet/' + uid + '/vehicles').limit(30).get(),
+    ]);
+    if (!profile.exists || !presence.exists) fail('not-found', 'Driver is no longer on the map.');
+    const p = profile.data(), a = application.data() || {}, present = presence.data();
+    const v = fleet.docs.find(item => item.id === p.vehicleId)?.data() || {};
+    const rideId = present.rideId;
+    const ride = rideId ? await simulation.doc('rideRequests/' + rideId).get() : null;
+    return {
+      uid,
+      name: contact({ ...p, ...a }).name || p.displayName || '',
+      phone: contact(a).phone || contact(p).phone || '',
+      photo: portrait.get('image') ? 'data:image/jpeg;base64,' + portrait.get('image') :
+        (typeof p.publicPhotoUrl === 'string' && /^https:\/\//.test(p.publicPhotoUrl) ? p.publicPhotoUrl : null),
+      applicationStatus: reviewStatus(a),
+      eligible: p.eligible === true,
+      online: p.online === true,
+      vehicle: { id: p.vehicleId || '', label: v.label || p.publicVehicleLabel || '', status: v.status || '',
+        year: v.fields?.year || '', make: v.fields?.make || '', model: v.fields?.model || '',
+        trim: v.fields?.trim || '', plate: v.fields?.plate || p.publicLicensePlate || '',
+        state: v.fields?.state || '', seats: v.fields?.seats || p.verifiedPassengerSeats || null,
+        fuel: v.fields?.fuel || '',
+        insuranceStatus: require('./accountCoverage').coverage(p, a.webApplication?.fields, 'insurance', p.vehicleId).status,
+        photo: [v.photo, ...(Array.isArray(v.photos) ? v.photos : [])].find(url => typeof url === 'string' && /^https:\/\//.test(url)) || null },
+      ride: ride?.exists ? { id: ride.id, status: ride.get('status') || '', pickup: ride.get('pickup') || '',
+        destination: ride.get('dropoff') || '', fare: ride.get('acceptedBid')?.quote?.totalCents ?? null,
+        createdAt: date(ride.get('createdAt')), awardedAt: date(ride.get('awardedAt')) } : null,
+    };
+  }
   if (input.op === "operations")
     return operationsData(db, simulation, !!fixtureRole || local);
   if (input.op === "operationsRideHistory") {

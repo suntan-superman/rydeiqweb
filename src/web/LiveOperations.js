@@ -1,0 +1,135 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import './liveOperations.css';
+
+const BAKERSFIELD = { lat: 35.3733, lng: -119.0187 };
+const STALE_MS = 120000;
+let mapsPromise;
+function loadMaps(key) {
+  if (!key) return Promise.reject(Error('A browser Google Maps key is required.'));
+  if (!mapsPromise) mapsPromise = new Promise((resolve, reject) => {
+    if (window.google?.maps) return resolve(window.google.maps);
+    const script = document.createElement('script');
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}`;
+    script.async = true;
+    script.onload = () => window.google?.maps ? resolve(window.google.maps) : reject(Error('Google Maps did not load.'));
+    script.onerror = () => reject(Error('Google Maps could not load. Check the browser key restrictions and Maps JavaScript API.'));
+    document.head.appendChild(script);
+  });
+  return mapsPromise;
+}
+function carIcon(color, heading = 0) {
+  const shape = `<svg xmlns="http://www.w3.org/2000/svg" width="42" height="42" viewBox="0 0 42 42"><g transform="rotate(${heading} 21 21)"><path d="M13 9 17 5h8l4 4 3 16-3 6H13l-3-6z" fill="${color}" stroke="#172d2c" stroke-width="2"/><path d="M15 13h12l2 8H13z" fill="#fff" opacity=".88"/><circle cx="15" cy="27" r="2" fill="#172d2c"/><circle cx="27" cy="27" r="2" fill="#172d2c"/></g></svg>`;
+  return { url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(shape)}`, scaledSize: new window.google.maps.Size(42, 42), anchor: new window.google.maps.Point(21, 21) };
+}
+const statusOf = (driver, now) => !driver.updatedAt || now - driver.updatedAt > STALE_MS ? 'stale' : driver.rideId ? 'active' : 'available';
+const label = value => String(value || 'Not recorded').replace(/[_-]/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+const when = value => value ? new Date(value).toLocaleString() : 'Unknown';
+
+export default function LiveOperations({ service, navigate, records }) {
+  const key = process.env.REACT_APP_GOOGLE_MAPS_API_KEY;
+  const host = useRef(null), map = useRef(null), markers = useRef(new Map()), fitted = useRef(false), panel = useRef(null);
+  const [drivers, setDrivers] = useState([]), [selected, setSelected] = useState(null), [details, setDetails] = useState(null);
+  const [mapError, setMapError] = useState(''), [dataError, setDataError] = useState(''), [search, setSearch] = useState(''), [filter, setFilter] = useState('all');
+  const [expanded, setExpanded] = useState(false), [now, setNow] = useState(Date.now());
+  const [theme, setTheme] = useState(document.documentElement.dataset.theme || 'light');
+  const themeRef = useRef(theme);
+  themeRef.current = theme;
+  useEffect(() => {
+    const observer = new MutationObserver(() => setTheme(document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    let active = true;
+    const markerStore = markers.current;
+    loadMaps(key).then(maps => {
+      if (!active) return;
+      map.current = new maps.Map(host.current, { center: BAKERSFIELD, zoom: 11, mapTypeControl: false, streetViewControl: false,
+        fullscreenControl: false, styles: themeRef.current === 'dark' ? [{ elementType: 'geometry', stylers: [{ color: '#172b2b' }] }, { elementType: 'labels.text.fill', stylers: [{ color: '#c7d9d2' }] }, { elementType: 'labels.text.stroke', stylers: [{ color: '#172b2b' }] }] : [] });
+    }).catch(e => active && setMapError(e.message));
+    return () => { active = false; markerStore.forEach(marker => marker.setMap(null)); markerStore.clear(); map.current = null; };
+  }, [key]);
+  useEffect(() => { if (map.current) map.current.setOptions({ styles: theme === 'dark' ? [{ elementType: 'geometry', stylers: [{ color: '#172b2b' }] }, { elementType: 'labels.text.fill', stylers: [{ color: '#c7d9d2' }] }, { elementType: 'labels.text.stroke', stylers: [{ color: '#172b2b' }] }] : [] }); }, [theme]);
+  useEffect(() => {
+    const stop = service.subscribePresence(setDrivers, e => setDataError(e.message));
+    const timer = setInterval(() => setNow(Date.now()), 15000);
+    return () => { stop(); clearInterval(timer); };
+  }, [service]);
+  useEffect(() => {
+    if (!selected) { setDetails(null); return; }
+    let active = true;
+    service.call({ op: 'operationsLiveDetail', uid: selected }).then(value => { if (active) setDetails(value); }).catch(e => { if (active) setDataError(e.message); });
+    return () => { active = false; };
+  }, [service, selected]);
+  const counts = useMemo(() => ({ online: drivers.length, active: drivers.filter(d => statusOf(d, now) === 'active').length,
+    available: drivers.filter(d => statusOf(d, now) === 'available').length, stale: drivers.filter(d => statusOf(d, now) === 'stale').length }), [drivers, now]);
+  const shown = useMemo(() => drivers.filter(d => (filter === 'all' || statusOf(d, now) === filter) &&
+    (!search || [d.uid, d.driverName, d.vehicleLabel].some(value => String(value || '').toLowerCase().includes(search.toLowerCase())))), [drivers, filter, search, now]);
+  useEffect(() => {
+    if (!map.current || !window.google?.maps) return;
+    const visible = new Set(shown.map(d => d.uid));
+    markers.current.forEach((marker, uid) => { if (!visible.has(uid)) { marker.setMap(null); markers.current.delete(uid); } });
+    shown.forEach(driver => {
+      if (!Number.isFinite(driver.latitude) || !Number.isFinite(driver.longitude)) return;
+      const state = statusOf(driver, now), color = state === 'active' ? '#229c6c' : state === 'available' ? '#f2c94c' : '#929b9b';
+      const icon = carIcon(color, Number.isFinite(driver.heading) ? driver.heading : 0);
+      const point = { lat: driver.latitude, lng: driver.longitude };
+      let marker = markers.current.get(driver.uid);
+      if (!marker) {
+        marker = new window.google.maps.Marker({ map: map.current, position: point, icon, title: driver.driverName || driver.vehicleLabel || 'Driver' });
+        marker.addListener('click', () => setSelected(driver.uid));
+        markers.current.set(driver.uid, marker);
+      } else marker.setOptions({ position: point, icon, title: driver.driverName || driver.vehicleLabel || 'Driver' });
+    });
+    if (!fitted.current && shown.some(driver => Number.isFinite(driver.latitude) && Number.isFinite(driver.longitude))) {
+      fitted.current = true;
+      const bounds = new window.google.maps.LatLngBounds();
+      shown.filter(driver => Number.isFinite(driver.latitude) && Number.isFinite(driver.longitude)).forEach(driver => bounds.extend({ lat: driver.latitude, lng: driver.longitude }));
+      map.current.fitBounds(bounds, 60);
+      if (shown.length === 1) map.current.setZoom(13);
+    }
+  }, [shown, now]);
+  function fit() {
+    if (!map.current || !window.google?.maps) return;
+    const points = shown.filter(d => Number.isFinite(d.latitude) && Number.isFinite(d.longitude));
+    if (!points.length) { map.current.setCenter(BAKERSFIELD); map.current.setZoom(11); return; }
+    const bounds = new window.google.maps.LatLngBounds();
+    points.forEach(d => bounds.extend({ lat: d.latitude, lng: d.longitude }));
+    map.current.fitBounds(bounds, 60);
+    if (points.length === 1) map.current.setZoom(13);
+  }
+  async function toggleFull() {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else if (panel.current.requestFullscreen) {
+      try { await panel.current.requestFullscreen(); } catch { setExpanded(value => !value); }
+    } else setExpanded(value => !value);
+    setTimeout(() => window.google?.maps?.event.trigger(map.current, 'resize'), 50);
+  }
+  useEffect(() => {
+    const onChange = () => setExpanded(!!document.fullscreenElement);
+    const onKey = event => { if (event.key === 'Escape' && expanded && !document.fullscreenElement) setExpanded(false); };
+    document.addEventListener('fullscreenchange', onChange);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('fullscreenchange', onChange); document.removeEventListener('keydown', onKey); };
+  }, [expanded]);
+  return <div className={`ops-live ${expanded ? 'ops-live-expanded' : ''}`} ref={panel}>
+    <div className="ops-live-toolbar"><div><h2>Live Operations</h2><p>Driver positions update while their app is open and online.</p></div><button onClick={toggleFull}>{expanded ? 'Exit full screen' : 'Full screen'}</button></div>
+    <div className="ops-live-stats">{Object.entries(counts).map(([name, value]) => <div key={name}><strong>{value}</strong><span>{name === 'online' ? 'Online reporting' : name === 'active' ? 'On a ride' : name === 'stale' ? 'Stale location' : 'Available'}</span></div>)}</div>
+    <div className="ops-live-controls"><input aria-label="Search drivers" placeholder="Search driver or vehicle" value={search} onChange={event => setSearch(event.target.value)} />
+      <select aria-label="Driver status" value={filter} onChange={event => setFilter(event.target.value)}><option value="all">All online</option><option value="available">Available</option><option value="active">On a ride</option><option value="stale">Stale location</option></select>
+      <button onClick={fit}>Fit drivers</button><button onClick={() => { map.current?.setCenter(BAKERSFIELD); map.current?.setZoom(11); }}>Bakersfield</button></div>
+    {mapError && <p role="alert" className="ops-live-error">Map: {mapError}</p>}
+    {dataError && <p role="alert" className="ops-live-error">Driver updates: {dataError}</p>}
+    <div className="ops-live-body"><div ref={host} className="ops-live-map" role="region" aria-label="Driver operations map" />
+      {selected && <aside className="ops-live-detail"><button className="ops-live-close" onClick={() => setSelected(null)} aria-label="Close driver details">×</button>
+        {details?.uid === selected ? <><div className="ops-live-person">{details.photo ? <img alt="Driver" src={details.photo} /> : <div className="ops-live-avatar">{details.name?.slice(0, 1) || 'D'}</div>}<div><h3>{details.name || 'Driver'}</h3><p>{details.phone || 'Phone unavailable'}</p></div></div>
+          <dl><dt>Application</dt><dd>{label(details.applicationStatus)}</dd><dt>Eligibility</dt><dd>{details.eligible ? 'Verified' : 'Not verified'}</dd><dt>Operational status</dt><dd>{label(statusOf(drivers.find(d => d.uid === selected) || {}, now))}</dd><dt>Last location</dt><dd>{when(drivers.find(d => d.uid === selected)?.updatedAt)}</dd></dl>
+          <h4>Vehicle</h4><p>{[details.vehicle.year, details.vehicle.make, details.vehicle.model, details.vehicle.trim].filter(Boolean).join(' ') || details.vehicle.label || 'Vehicle unavailable'}</p>
+          <dl><dt>Plate</dt><dd>{[details.vehicle.plate, details.vehicle.state].filter(Boolean).join(' · ') || 'Unavailable'}</dd><dt>Passenger seats</dt><dd>{details.vehicle.seats ?? 'Unavailable'}</dd><dt>Fuel</dt><dd>{details.vehicle.fuel || 'Unavailable'}</dd><dt>Approval</dt><dd>{label(details.vehicle.status)}</dd><dt>Insurance</dt><dd>{label(details.vehicle.insuranceStatus)}</dd></dl>
+          {details.vehicle.photo && <img className="ops-live-vehicle-photo" alt="Vehicle" src={details.vehicle.photo} />}
+          {details.ride && <><h4>Active ride</h4><dl><dt>Reference</dt><dd>{details.ride.id}</dd><dt>Status</dt><dd>{label(details.ride.status)}</dd><dt>Pickup</dt><dd>{details.ride.pickup || 'Unavailable'}</dd><dt>Destination</dt><dd>{details.ride.destination || 'Unavailable'}</dd><dt>Accepted fare</dt><dd>{details.ride.fare == null ? 'Unavailable' : `$${(Number(details.ride.fare) / 100).toFixed(2)}`}</dd><dt>Created</dt><dd>{when(details.ride.createdAt)}</dd></dl></>}
+          <div className="ops-live-links"><button onClick={() => navigate('Drivers', details.uid)}>Driver record</button><button onClick={() => navigate('Vehicles', records?.Vehicles?.find(v => v.plate === details.vehicle.plate)?.id)}>Vehicle record</button>{details.ride && <button onClick={() => navigate('Rides', 'simulation/' + details.ride.id)}>Ride record</button>}</div>
+        </> : <p>Loading driver details…</p>}</aside>}
+    </div><div className="ops-live-legend"><span><i className="active" /> On a ride</span><span><i className="available" /> Online and available</span><span><i className="stale" /> Stale or unconfirmed</span></div>
+  </div>;
+}
