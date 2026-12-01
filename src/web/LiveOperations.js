@@ -25,7 +25,7 @@ const statusOf = (driver, now) => !driver.updatedAt || now - driver.updatedAt > 
 const label = value => String(value || 'Not recorded').replace(/[_-]/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
 const when = value => value ? new Date(value).toLocaleString() : 'Unknown';
 
-export default function LiveOperations({ service, navigate, records }) {
+export default function LiveOperations({ service, navigate }) {
   const key = process.env.REACT_APP_GOOGLE_MAPS_API_KEY;
   const host = useRef(null), map = useRef(null), markers = useRef(new Map()), fitted = useRef(false), panel = useRef(null);
   const [drivers, setDrivers] = useState([]), [selected, setSelected] = useState(null), [details, setDetails] = useState(null);
@@ -38,6 +38,12 @@ export default function LiveOperations({ service, navigate, records }) {
   useEffect(() => {
     const observer = new MutationObserver(() => setTheme(document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')));
     observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    if (!host.current || !window.ResizeObserver) return;
+    const observer = new ResizeObserver(() => { if (map.current) window.google?.maps?.event.trigger(map.current, 'resize'); });
+    observer.observe(host.current);
     return () => observer.disconnect();
   }, []);
   useEffect(() => {
@@ -127,7 +133,7 @@ export default function LiveOperations({ service, navigate, records }) {
           <dl><dt>Plate</dt><dd>{[details.vehicle.plate, details.vehicle.state].filter(Boolean).join(' · ') || 'Unavailable'}</dd><dt>Passenger seats</dt><dd>{details.vehicle.seats ?? 'Unavailable'}</dd><dt>Fuel</dt><dd>{label(details.vehicle.fuel)}</dd><dt>Approval</dt><dd>{label(details.vehicle.status)}</dd><dt>Insurance</dt><dd>{label(details.vehicle.insuranceStatus)}</dd></dl>
           {details.vehicle.photo && <img className="ops-live-vehicle-photo" alt="Vehicle" src={details.vehicle.photo} />}
           {details.ride && <><h4>Active ride</h4><dl><dt>Reference</dt><dd>{details.ride.id}</dd><dt>Status</dt><dd>{label(details.ride.status)}</dd><dt>Pickup</dt><dd>{details.ride.pickup || 'Unavailable'}</dd><dt>Destination</dt><dd>{details.ride.destination || 'Unavailable'}</dd><dt>Accepted fare</dt><dd>{details.ride.fare == null ? 'Unavailable' : `$${(Number(details.ride.fare) / 100).toFixed(2)}`}</dd><dt>Created</dt><dd>{when(details.ride.createdAt)}</dd></dl></>}
-          <div className="ops-live-links"><button onClick={() => navigate('Drivers', details.uid)}>Driver record</button><button onClick={() => navigate('Vehicles', records?.Vehicles?.find(v => v.plate === details.vehicle.plate)?.id)}>Vehicle record</button>{details.ride && <button onClick={() => navigate('Rides', 'simulation/' + details.ride.id)}>Ride record</button>}</div>
+          <div className="ops-live-links"><button onClick={() => navigate('Drivers', details.uid)}>Driver record</button><button onClick={() => navigate('Vehicles')}>Vehicles</button>{details.ride && <button onClick={() => navigate('Rides', 'simulation/' + details.ride.id)}>Ride record</button>}</div>
         </> : <p>Loading driver details…</p>}</aside>}
     </div><div className="ops-live-legend"><span><i className="active" /> On a ride</span><span><i className="available" /> Online and available</span><span><i className="stale" /> Stale or unconfirmed</span></div>
   </div>;

@@ -714,7 +714,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
             <button onClick={() => F((n) => n + 1)}>Refresh</button>
           </div>}
           {error && <p role="alert">{error}</p>}
-          {section === 'Live Operations' && <LiveOperations service={service} records={data} navigate={(area, recordId) => go(area, 'all', recordId || null)} />}
+          {section === 'Live Operations' && <LiveOperations service={service} navigate={(area, recordId) => go(area, 'all', recordId || null)} />}
           {section !== 'Live Operations' && !data && !error && <p role="status">Loading operations…</p>}
           {data &&
             (record ? (
