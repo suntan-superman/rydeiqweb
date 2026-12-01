@@ -449,7 +449,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
               </div>) : <p>Loading managed vehicles…</p>}
               {vehicleOptions?.historical?.length > 0 && <div className="ops-historical"><h3>Historical application declarations</h3>{vehicleOptions.historical.map(v => <p key={v.id}>{v.label} · application {title(v.status)} · no separate managed vehicle record</p>)}</div>}
               </>}
-              {vehicleOptions?.override?.vehicleId === vehicleOptions.active && <p>Administrator test override active for the current vehicle. Document approvals have not changed.</p>}
+              {vehicleOptions && vehicleOptions.override?.vehicleId === vehicleOptions.active && <p>Administrator test override active for the current vehicle. Document approvals have not changed.</p>}
               {driverTab === "Settings" && vehicleOptions?.vehicles?.length > 0 && <div className="ops-vehicle-switch">
                 <label>Switch to an approved vehicle
                   <select value={vehicleChoice} onChange={e => setVehicleChoice(e.target.value)}>
