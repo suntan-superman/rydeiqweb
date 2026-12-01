@@ -164,6 +164,36 @@
 .ops-detail {
   padding: 18px;
 }
+.ops-detail-identity {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px 20px;
+  flex-wrap: wrap;
+  padding: 12px 18px;
+  margin: -18px -18px 18px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .06);
+}
+.ops-detail-identity h2 { margin: 0; font-size: 20px; }
+.ops-detail-identity span { color: var(--muted); font-size: 13px; }
+.ops-detail-identity strong { margin-left: auto; font-size: 13px; max-width: min(100%, 28rem); overflow-wrap: anywhere; }
+.ops-vehicle-panel { display: block; padding: 16px; margin: 16px 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); min-width: 0; }
+.ops-vehicle-panel h3 { margin: 0 0 6px; font-size: 18px; }
+.ops-vehicle-panel > p { margin: 4px 0 12px; }
+.ops-managed-vehicle { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px 16px; padding: 10px 0; border-top: 1px solid var(--line); }
+.ops-managed-vehicle strong { overflow-wrap: anywhere; }
+.ops-managed-vehicle span { color: var(--muted); }
+.ops-managed-vehicle b { color: var(--accent); font-size: 13px; }
+.ops-vehicle-switch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: end; padding-top: 14px; border-top: 1px solid var(--line); }
+.ops-vehicle-switch label { min-width: 0; }
+.ops-vehicle-switch :is(select,input) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 40px; }
+.ops-vehicle-switch > button { justify-self: start; min-height: 40px; }
+.ops-vehicle-confirm { grid-column: 1 / -1; padding: 12px; border: 1px solid var(--accent); border-radius: 8px; background: var(--selected); }
+.ops-vehicle-confirm p { margin: 0 0 10px; }
 .ops-detail button {
   margin: 3px;
 }
@@ -223,6 +253,9 @@
   overflow-wrap: anywhere;
 }
 @media (max-width: 800px) {
+  .ops-vehicle-switch { grid-template-columns: minmax(0, 1fr); }
+  .ops-managed-vehicle { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .ops-detail-identity strong { margin-left: 0; }
   .ops-shell {
     display: block;
   }

@@ -43,6 +43,7 @@ const labels = {
   plate: "Plate",
   capacity: "Seats",
   verification: "Verification",
+  current: "Current vehicle",
   payment: "Payment status",
   awarded: "Awarded",
   rate: "Completion rate",
@@ -92,6 +93,7 @@ const columns = {
   Vehicles: [
     "name",
     "driver",
+    "current",
     "plate",
     "fuel",
     "capacity",
@@ -393,6 +395,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
     const documents = app?.documents || [];
     return (
       <article className="ops-detail" key={record.id}>
+        <div className="ops-detail-identity">
         <button
           className="ops-link"
           onClick={() => {
@@ -402,13 +405,42 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
         >
           ← Back to {title(section)}
         </button>
-        <h2>{record.name}</h2>
+        <div><h2>{record.name}</h2>{section === "Drivers" && <span>{record.email || "Driver account"}</span>}</div>
+        {section === "Drivers" && vehicleOptions && <strong>Current vehicle: {vehicleOptions.vehicles.find(v => v.id === vehicleOptions.active)?.label || "None selected"}</strong>}
+        </div>
         {section==="Drivers" && <SettlementDetail driver service={service} id={record.id}/>}
         {section==="Rides" && record.id.startsWith("simulation/") && <SettlementDetail service={service} id={record.id.slice(11)}/>}
+        {section === "Drivers" && (
+          <section className="ops-vehicle-panel">
+              <h3>Managed vehicles</h3>
+              <p className="ops-muted">These are the vehicles in the driver's account. Historical application declarations are shown in the application record.</p>
+              {vehicleOptions ? vehicleOptions.vehicles.map(v => <div key={v.id} className="ops-managed-vehicle">
+                <strong>{v.label}</strong><span>{v.plate || "Plate not recorded"} · {title(v.status)}</span>
+                {v.id === vehicleOptions.active && <b>Current vehicle</b>}
+              </div>) : <p>Loading managed vehicles…</p>}
+              {vehicleOptions?.override?.vehicleId === vehicleOptions.active && <p>Administrator test override active for the current vehicle. Document approvals have not changed.</p>}
+              {vehicleOptions?.vehicles?.length > 0 && <div className="ops-vehicle-switch">
+                <label>Switch to an approved vehicle
+                  <select value={vehicleChoice} onChange={e => setVehicleChoice(e.target.value)}>
+                    {vehicleOptions.vehicles.map(v => <option key={v.id} value={v.id} disabled={v.status !== "approved"}>{v.label} · {v.plate || "plate unrecorded"} · {v.status}</option>)}
+                  </select>
+                </label>
+                <label>Reason for simulated testing
+                  <input value={vehicleReason} onChange={e => setVehicleReason(e.target.value)} maxLength={500} placeholder="Why are you switching this vehicle?" />
+                </label>
+                <button disabled={busy || !vehicleChoice || !vehicleReason.trim() || vehicleChoice === vehicleOptions.active} onClick={() => C("vehicle_test_switch")}>Switch for testing</button>
+                {confirm === "vehicle_test_switch" && <div className="ops-vehicle-confirm" role="alertdialog" aria-label="Confirm vehicle switch">
+                  <p>Switch to {vehicleOptions.vehicles.find(v => v.id === vehicleChoice)?.label}? This takes the driver offline and overrides vehicle credential checks for simulated testing. Existing approvals stay unchanged.</p>
+                  <button disabled={busy} onClick={() => action({ op: "operationsVehicleSwitch", uid: record.id, vehicle: vehicleChoice, note: vehicleReason, attested: true }, "Vehicle switched for testing. Ask the driver to go online again.")}>Confirm switch</button>
+                  <button onClick={() => C("")}>Cancel</button>
+                </div>}
+              </div>}
+            </section>
+        )}
         <Fields
           record={record}
           keys={[
-            ...fields.filter((k) => k !== "name"),
+            ...fields.filter((k) => k !== "name" && !(section === "Drivers" && ["vehicle", "verifiedVehicle"].includes(k))),
             "profileStatus",
             "roleLabel",
             "address",
@@ -420,7 +452,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
             "notes",
             "previousDecision",
             "historyNote",
-            "verifiedVehicle",
+            ...(section === "Drivers" ? [] : ["verifiedVehicle"]),
             "approvedCapabilities",
             "declared",
             "efficiency",
@@ -504,31 +536,6 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
         )}
         {section === "Drivers" && (
           <>
-            {vehicleOptions && <div className="ops-item">
-              <h3>Current dispatch vehicle</h3>
-              <p>{vehicleOptions.vehicles.find(v => v.id === vehicleOptions.active)?.label || "No managed vehicle selected"}</p>
-              {vehicleOptions.override?.vehicleId === vehicleOptions.active && <p>Administrator test override active for this vehicle. Document approvals have not changed.</p>}
-              <label>Switch to an approved vehicle
-                <select value={vehicleChoice} onChange={e => setVehicleChoice(e.target.value)}>
-                  {vehicleOptions.vehicles.map(v => <option key={v.id} value={v.id} disabled={v.status !== "approved"}>{v.label} · {v.plate || "plate unrecorded"} · {v.status}</option>)}
-                </select>
-              </label>
-              <label>Reason for simulated testing
-                <input value={vehicleReason} onChange={e => setVehicleReason(e.target.value)} maxLength={500} placeholder="Example: Verify switching between approved vehicles" />
-              </label>
-              <button disabled={busy || !vehicleChoice || !vehicleReason.trim()} onClick={() =>
-                C("vehicle_test_switch")}>Switch for testing</button>
-              {confirm === "vehicle_test_switch" && <div className="ops-item" role="alertdialog" aria-label="Confirm vehicle switch">
-                <p>Switch to {vehicleOptions.vehicles.find(v => v.id === vehicleChoice)?.label}? This takes the driver offline and overrides vehicle credential checks for simulated testing. Existing approvals stay unchanged.</p>
-                <button disabled={busy} onClick={() => action({ op: "operationsVehicleSwitch", uid: record.id, vehicle: vehicleChoice, note: vehicleReason, attested: true }, "Vehicle switched for testing. Ask the driver to go online again.")}>Confirm switch</button>
-                <button onClick={() => C("")}>Cancel</button>
-              </div>}
-            </div>}
-            <h3>Vehicles</h3>
-            {related(
-              "Vehicles",
-              data.Vehicles.filter((v) => v.owner === record.id),
-            )}
             <h3>Reliability</h3>
             {driverInfo && (
               <Fields
