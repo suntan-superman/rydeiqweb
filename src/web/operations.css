@@ -100,6 +100,12 @@
 .ops-driver-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 16px; border-bottom: 1px solid var(--line); padding-bottom: 10px; }
 .ops-driver-tabs button { border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 8px; padding: 8px 12px; }
 .ops-driver-tabs button[aria-current] { background: var(--accent); color: white; }
+.ops-driver-overview { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; }
+.ops-driver-overview section { padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); min-width: 0; overflow-wrap: anywhere; }
+.ops-driver-overview h3 { margin: 0 0 10px; }
+.ops-driver-overview p { margin: 6px 0; }
+@media (max-width: 1100px) { .ops-driver-overview { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media (max-width: 700px) { .ops-driver-overview { grid-template-columns: 1fr; } }
 .ops-credential-table { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .ops-credential-row { display: grid; grid-template-columns: minmax(180px,2fr) 1fr 1fr auto; gap: 12px; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .ops-credential-row:last-child { border-bottom: 0; }
