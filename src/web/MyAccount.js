@@ -1,4 +1,5 @@
 import ProfilePicture from './ProfilePicture';
+import { useConfirmAction } from './ConfirmAction';
 import {useDirty,useLeave} from './UnsavedChanges';
 import React, { useCallback, useEffect, useState } from "react";
 import { sendPasswordResetEmail, sendEmailVerification } from "firebase/auth";
@@ -416,10 +417,11 @@ export function ReviewQueue({ service }) {
     [filter, F] = useState("pending"),
     [reasons, R] = useState({}),
     [msg, M] = useState(""),
-    [busy, B] = useState(false);
+    [busy, B] = useState(false),
+    [pendingDecision, setPendingDecision] = useState(null);
   useDirty(Object.values(reasons).some(Boolean));
   async function decide(item, status) {
-    if (busy || !window.confirm("Mark this submission " + status + "?")) return;
+    if (busy) return;
     B(true);
     try {
       await service.call({
@@ -430,6 +432,7 @@ export function ReviewQueue({ service }) {
         status,
       });
       M("Decision recorded.");
+      setPendingDecision(null);
       R({});
       reload();
     } catch (e) {
@@ -440,6 +443,16 @@ export function ReviewQueue({ service }) {
   }
   return (
     <section className="account-review">
+      {pendingDecision && (
+        <div className="account-confirm-backdrop" role="presentation">
+          <div role="alertdialog" aria-modal="true" aria-labelledby="review-confirm-title" className="account-confirm-dialog">
+            <h2 id="review-confirm-title">{pendingDecision.status === "approved" ? "Approve" : "Reject"} submission?</h2>
+            <p>Review this decision for {pendingDecision.item.label || "this submission"}.</p>
+            <button autoFocus disabled={busy} onClick={() => setPendingDecision(null)}>Keep reviewing</button>{" "}
+            <button disabled={busy} onClick={() => decide(pendingDecision.item, pendingDecision.status)}>Confirm decision</button>
+          </div>
+        </div>
+      )}
       <h2>Vehicle and credential reviews</h2>
       <label>
         Status
@@ -512,12 +525,12 @@ export function ReviewQueue({ service }) {
                     onChange={(e) => R({ ...reasons, [i.id]: e.target.value })}
                   />
                 </label>
-                <button disabled={busy} onClick={() => decide(i, "approved")}>
+                <button disabled={busy} onClick={() => setPendingDecision({ item: i, status: "approved" })}>
                   Approve item
                 </button>{" "}
                 <button
                   disabled={busy || !reasons[i.id]?.trim()}
-                  onClick={() => decide(i, "rejected")}
+                  onClick={() => setPendingDecision({ item: i, status: "rejected" })}
                 >
                   Reject item
                 </button>
@@ -578,6 +591,7 @@ export default function MyAccount({ service, user, access }) {
   );
 }
 function Workspace({ role, service, user }) {
+  const confirmation = useConfirmAction();
   const driver = role === "driver";
   const sections = [
     "Overview",
@@ -717,6 +731,7 @@ function Workspace({ role, service, user }) {
   const status = (i) => i.status + (i.reason ? " · " + i.reason : "");
   return (
     <div className="account-layout">
+      {confirmation.dialog}
       <label className="account-picker">
         Account section
         <select value={section} onChange={(e) => S(e.target.value)}>
@@ -900,17 +915,14 @@ function Workspace({ role, service, user }) {
                         className="destructive"
                         disabled={busy}
                         onClick={() =>
-                          window.confirm(
-                            "Retire this vehicle from new requests?",
-                          ) &&
-                          act(
+                          confirmation.request("Retire this vehicle from new requests?", () => act(
                             () =>
                               service.call({
                                 op: "accountRetire",
                                 vehicle: v.id,
                               }),
                             "Vehicle retired.",
-                          )
+                          ))
                         }
                       >
                         Retire vehicle
@@ -1170,10 +1182,7 @@ function Workspace({ role, service, user }) {
                 <button
                   disabled={busy}
                   onClick={() =>
-                    window.confirm(
-                      "Report this credential invalid and restrict new driving activity?",
-                    ) &&
-                    act(
+                    confirmation.request("Report this credential invalid and restrict new driving activity?", () => act(
                       () =>
                         service.call({
                           op: "accountRevoke",
@@ -1182,7 +1191,7 @@ function Workspace({ role, service, user }) {
                           id: crypto.randomUUID(),
                         }),
                       "Invalidity reported.",
-                    )
+                    ))
                   }
                 >
                   Report selected credential invalid
