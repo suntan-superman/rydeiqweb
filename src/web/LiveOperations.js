@@ -3,7 +3,9 @@ import './liveOperations.css';
 
 const BAKERSFIELD = { lat: 35.3733, lng: -119.0187 };
 const STALE_MS = 120000;
+const LIGHT_MAP_STYLE = [{ featureType: 'poi.business', stylers: [{ visibility: 'off' }] }];
 const DARK_MAP_STYLE = [
+  ...LIGHT_MAP_STYLE,
   { elementType: 'geometry', stylers: [{ color: '#243b3e' }] },
   { elementType: 'labels.text.fill', stylers: [{ color: '#d9e8e4' }] },
   { elementType: 'labels.text.stroke', stylers: [{ color: '#14282a' }] },
@@ -37,6 +39,19 @@ function carIcon(color, heading = 0) {
 const statusOf = (driver, now) => !driver.updatedAt || now - driver.updatedAt > STALE_MS ? 'stale' : driver.rideId ? 'active' : 'available';
 const label = value => String(value || 'Not recorded').replace(/[_-]/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
 const when = value => value ? new Date(value).toLocaleString() : 'Unknown';
+const age = (value, now) => {
+  if (!value) return 'No location reported';
+  const seconds = Math.max(0, Math.floor((now - value) / 1000));
+  if (seconds < 60) return 'Just now';
+  if (seconds < 3600) return `${Math.floor(seconds / 60)} min ago`;
+  return `${Math.floor(seconds / 3600)} hr ago`;
+};
+const phone = value => {
+  const digits = String(value || '').replace(/\D/g, '');
+  if (digits.length === 10) return `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}`;
+  if (digits.length === 11 && digits.startsWith('1')) return `+1 (${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`;
+  return value || 'Phone unavailable';
+};
 
 export default function LiveOperations({ service, navigate }) {
   const key = process.env.REACT_APP_GOOGLE_MAPS_API_KEY;
@@ -65,12 +80,12 @@ export default function LiveOperations({ service, navigate }) {
     loadMaps(key).then(maps => {
       if (!active) return;
       map.current = new maps.Map(host.current, { center: BAKERSFIELD, zoom: 11, mapTypeControl: false, streetViewControl: false,
-        fullscreenControl: false, styles: themeRef.current === 'dark' ? DARK_MAP_STYLE : [] });
+        fullscreenControl: false, styles: themeRef.current === 'dark' ? DARK_MAP_STYLE : LIGHT_MAP_STYLE });
       setMapReady(true);
     }).catch(e => active && setMapError(e.message));
     return () => { active = false; markerStore.forEach(marker => marker.setMap(null)); markerStore.clear(); map.current = null; };
   }, [key]);
-  useEffect(() => { if (map.current) map.current.setOptions({ styles: theme === 'dark' ? DARK_MAP_STYLE : [] }); }, [theme]);
+  useEffect(() => { if (map.current) map.current.setOptions({ styles: theme === 'dark' ? DARK_MAP_STYLE : LIGHT_MAP_STYLE }); }, [theme]);
   useEffect(() => {
     const stop = service.subscribePresence(setDrivers, e => setDataError(e.message));
     const timer = setInterval(() => setNow(Date.now()), 15000);
@@ -144,8 +159,8 @@ export default function LiveOperations({ service, navigate }) {
         {withoutLocation.map(driver => <button key={driver.uid} onClick={() => setSelected(driver.uid)}>{driver.driverName || driver.vehicleLabel || 'Driver'} · View status</button>)}
       </div>}
       {selected && <aside className="ops-live-detail"><button className="ops-live-close" onClick={() => setSelected(null)} aria-label="Close driver details">×</button>
-        {details?.uid === selected ? <><div className="ops-live-person">{details.photo ? <img alt="Driver" src={details.photo} /> : <div className="ops-live-avatar">{details.name?.slice(0, 1) || 'D'}</div>}<div><h3>{details.name || 'Driver'}</h3><p>{details.phone || 'Phone unavailable'}</p></div></div>
-          <dl><dt>Application</dt><dd>{label(details.applicationStatus)}</dd><dt>Eligibility</dt><dd>{details.eligible ? 'Verified' : 'Not verified'}</dd><dt>Operational status</dt><dd>{label(statusOf(drivers.find(d => d.uid === selected) || {}, now))}</dd><dt>Last location</dt><dd>{when(drivers.find(d => d.uid === selected)?.updatedAt)}</dd></dl>
+        {details?.uid === selected ? <><div className="ops-live-person">{details.photo ? <img alt="Driver" src={details.photo} /> : <div className="ops-live-avatar">{details.name?.slice(0, 1) || 'D'}</div>}<div><h3>{details.name || 'Driver'}</h3><p>{phone(details.phone)}</p></div></div>
+          <dl><dt>Application</dt><dd>{label(details.applicationStatus)}</dd><dt>Eligibility</dt><dd>{details.eligible ? 'Verified' : 'Not verified'}</dd><dt>Operational status</dt><dd>{label(statusOf(drivers.find(d => d.uid === selected) || {}, now))}</dd><dt>Last location</dt><dd>{drivers.find(d => d.uid === selected)?.updatedAt ? `${when(drivers.find(d => d.uid === selected).updatedAt)} · ${age(drivers.find(d => d.uid === selected).updatedAt, now)}` : 'Not yet reported'}</dd></dl>
           <h4>Vehicle</h4><p>{[details.vehicle.year, details.vehicle.make, details.vehicle.model, details.vehicle.trim].filter(Boolean).join(' ') || details.vehicle.label || 'Vehicle unavailable'}</p>
           <dl><dt>Plate</dt><dd>{[details.vehicle.plate, details.vehicle.state].filter(Boolean).join(' · ') || 'Unavailable'}</dd><dt>Passenger seats</dt><dd>{details.vehicle.seats ?? 'Unavailable'}</dd><dt>Fuel</dt><dd>{label(details.vehicle.fuel)}</dd><dt>Approval</dt><dd>{label(details.vehicle.status)}</dd><dt>Insurance</dt><dd>{label(details.vehicle.insuranceStatus)}</dd></dl>
           {details.vehicle.photo && <img className="ops-live-vehicle-photo" alt="Vehicle" src={details.vehicle.photo} />}

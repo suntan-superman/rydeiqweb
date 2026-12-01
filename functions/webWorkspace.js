@@ -133,6 +133,7 @@ async function handle(
   if (op === 'personalRecords') return require('./mobilePersonal').personalRequest(input,context.auth);
   const workspace = await testWorkspace(context.auth, false);
   if (op === 'driverPresence') return require('./operationsPresence').handle(input, context, workspace);
+  if (op === 'notificationToken') return require('./notificationDelivery').register(input, context, workspace);
   if (['operations','operationsFile','operationsDecision','operationsRideHistory','operationsLiveDetail'].includes(op)) return require('./adminOperations').handle(input, context, workspace);
   const { profileDb: db, db: rideDb, local, role: testRole, fixtureRole } = workspace;
   if (op === 'access') {
