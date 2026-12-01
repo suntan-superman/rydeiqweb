@@ -16,6 +16,12 @@
   padding: 0.75rem 0;
   border-bottom: 1px solid #bacac4;
 }
+.current-vehicle-summary { display: grid; gap: 5px; padding: 14px 16px; border: 1px solid var(--accent); border-radius: 10px; background: var(--selected); }
+.current-vehicle-summary span { font-size: 17px; font-weight: 700; }
+.current-vehicle-summary small { color: var(--muted); }
+.account-layout article.current-vehicle-card { border-left: 4px solid var(--accent); padding-left: 12px; }
+.current-vehicle-badge { display: inline-block; margin-left: 8px; padding: 3px 8px; border-radius: 999px; background: var(--selected); color: var(--accent); font-size: 12px; vertical-align: middle; }
+.vehicle-switch-note { color: var(--muted); }
 .account-layout label {
   display: grid;
   gap: 0.35rem;

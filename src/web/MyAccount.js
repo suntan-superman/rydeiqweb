@@ -821,14 +821,23 @@ function Workspace({ role, service, user }) {
         )}
         {section === "My vehicles" && fleet && (
           <>
+            <div className="current-vehicle-summary" role="status">
+              <strong>Current vehicle for ride requests</strong>
+              <span>{fleet.vehicles.find((v) => v.id === fleet.active)?.label || "No vehicle selected"}</span>
+              <small>Only this vehicle is used when you go online. Switching vehicles takes you offline until you go online again.</small>
+            </div>
             {fleet.vehicles.map((v) => (
-              <article key={v.id}>
-                <h3>{v.label}</h3>
+              <article key={v.id} className={v.id === fleet.active ? "current-vehicle-card" : ""}>
+                <h3>{v.label} {v.id === fleet.active && <span className="current-vehicle-badge">Current vehicle</span>}</h3>
                 <p>
-                  {v.status} {v.id === fleet.active ? "· selected" : ""} ·{" "}
+                  {v.status} ·{" "}
                   {v.fields?.seats || "Unrecorded"} passenger seats ·{" "}
                   {v.fields?.plate}
                 </p>
+                {v.id !== fleet.active && v.status === "approved" && (() => {
+                  const missing = (fleet.vehicleCredentials?.[v.id] || []).filter((c) => c.status !== "approved");
+                  return missing.length ? <p className="vehicle-switch-note">To use this vehicle, have its {missing.map((c) => c.type).join(" and ")} approved first. <button type="button" className="secondary" onClick={() => S("Documents")}>View documents</button></p> : null;
+                })()}
                 {v.status !== "retired" && (
                   <>
                     <button
@@ -848,7 +857,7 @@ function Workspace({ role, service, user }) {
                                 op: "accountSwitch",
                                 vehicle: v.id,
                               }),
-                            "Selected vehicle updated. Go online when ready.",
+                            `${v.label} is now your current vehicle. Go online when ready.`,
                           )
                         }
                       >
