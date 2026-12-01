@@ -838,7 +838,7 @@ function Workspace({ role, service, user }) {
                 <button type="button" className="secondary" onClick={() => S("Documents")}>View vehicle documents</button>
                 {v.id !== fleet.active && v.status === "approved" && (() => {
                   const missing = (fleet.vehicleCredentials?.[v.id] || []).filter((c) => c.status !== "approved");
-                  return missing.length ? <p className="vehicle-switch-note">Document review needed: {missing.map((c) => c.type).join(" and ")}. <button type="button" className="secondary" onClick={() => S("Documents")}>View documents</button></p> : null;
+                  return missing.length ? <p className="vehicle-switch-note">{fleet.simulatedVehicleTesting ? "Available for your simulated ride test. Document approvals stay unchanged." : `Document review needed: ${missing.map((c) => c.type).join(" and ")}.`} {!fleet.simulatedVehicleTesting && <button type="button" className="secondary" onClick={() => S("Documents")}>View documents</button>}</p> : null;
                 })()}
                 {v.status !== "retired" && (
                   <>

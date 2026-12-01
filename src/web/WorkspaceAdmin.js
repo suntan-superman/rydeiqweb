@@ -444,11 +444,12 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
               {driverTab === "Vehicles" && <>
               <p className="ops-muted">These are the vehicles in the driver's account. Historical application declarations are shown in the application record.</p>
               {vehicleOptions ? vehicleOptions.vehicles.map(v => <div key={v.id} className="ops-managed-vehicle">
-                <strong>{v.label}</strong><span>{v.plate || "Plate not recorded"} · {title(v.status)} · {v.fields?.seats || "?"} passenger seats · {v.fields?.fuel || "Fuel type unrecorded"}</span>
-                {v.id === vehicleOptions.active && <b>Current vehicle</b>}
+                <strong>{[v.fields?.year, v.fields?.make, v.fields?.model].filter(Boolean).join(" ") || v.label}</strong><span>{v.plate || "Plate not recorded"} · {title(v.status)} · {v.fields?.seats || "?"} passenger seats · {v.fields?.fuel || "Fuel type unrecorded"}</span>
+                {v.id === vehicleOptions.active ? <b>Current vehicle</b> : v.status === "approved" ? <button disabled={busy} onClick={() => { setVehicleChoice(v.id); C("vehicle_test_switch"); }}>Make current for testing</button> : null}
               </div>) : <p>Loading managed vehicles…</p>}
               {vehicleOptions?.historical?.length > 0 && <div className="ops-historical"><h3>Historical application declarations</h3>{vehicleOptions.historical.map(v => <p key={v.id}>{v.label} · application {title(v.status)} · no separate managed vehicle record</p>)}</div>}
               </>}
+              {driverTab === "Vehicles" && confirm === "vehicle_test_switch" && <div className="ops-vehicle-confirm" role="alertdialog" aria-label="Confirm vehicle switch"><p>Make {vehicleOptions?.vehicles.find(v => v.id === vehicleChoice)?.label} the current vehicle for simulated testing? This takes the driver offline. Existing document approvals stay unchanged.</p><button disabled={busy} onClick={() => action({ op: "operationsVehicleSwitch", uid: record.id, vehicle: vehicleChoice, note: "Owner-authorized simulated vehicle switching", attested: true }, "Current vehicle changed. Ask the driver to go online again.")}>Confirm switch</button><button onClick={() => C("")}>Cancel</button></div>}
               {vehicleOptions && vehicleOptions.override?.vehicleId === vehicleOptions.active && <p>Administrator test override active for the current vehicle. Document approvals have not changed.</p>}
               {driverTab === "Settings" && vehicleOptions?.vehicles?.length > 0 && <div className="ops-vehicle-switch">
                 <label>Switch to an approved vehicle
