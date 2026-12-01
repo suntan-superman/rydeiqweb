@@ -41,7 +41,10 @@ function ExpenseFields({ prefs, set, econ }) {
     prefs[k] !== "" && prefs[k] != null
       ? Number(prefs[k])
       : {
-          efficiency: econ?.efficiency,
+          efficiency:
+            econ?.manualEfficiency != null
+              ? econ?.selection?.efficiency
+              : econ?.efficiency,
           price: econ?.price,
           wearCentsPerMile: econ?.wear,
         }[k];
@@ -100,6 +103,14 @@ function ExpenseFields({ prefs, set, econ }) {
       </p>
     </>
   );
+}
+function readableError(error) {
+  if (
+    !error?.message ||
+    /internal|firebase|networkerror|failed to fetch/i.test(error.message)
+  )
+    return "This request could not be completed. Please retry.";
+  return error.message;
 }
 function Fields({ values, set }) {
   return Object.entries(values).map(([k, v]) => (
@@ -206,6 +217,32 @@ function MenuField({ service, level, params, value, onChange, disabled }) {
 }
 function VehicleCatalogue({ service, car, setCar, onSelect, epaId }) {
   const [manual, setManual] = useState(false);
+  const [detail, setDetail] = useState(null),
+    [detailRetry, retryDetails] = useState(0);
+  const { year, make, model } = car;
+  useEffect(() => {
+    let live = true;
+    setDetail(null);
+    if (epaId && !manual)
+      service
+        .call({
+          op: "accountVehicleMenu",
+          level: "options",
+          year,
+          make,
+          model,
+          detailId: epaId,
+        })
+        .then((value) => {
+          if (live) setDetail(value);
+        })
+        .catch(() => {
+          if (live) setDetail({ failed: true });
+        });
+    return () => {
+      live = false;
+    };
+  }, [epaId, manual, year, make, model, service, detailRetry]);
   function change(k, value) {
     setCar({ ...car, [k]: value });
   }
@@ -294,7 +331,37 @@ function VehicleCatalogue({ service, car, setCar, onSelect, epaId }) {
         </label>
         {(manual || !epaId) && select("fuel", fuelTypes)}
       </div>
-      {car.trim && <p>{car.trim}</p>}
+      {detail?.failed ? (
+        <p role="status">
+          EPA details unavailable.{" "}
+          <button
+            type="button"
+            className="secondary"
+            onClick={() => retryDetails((n) => n + 1)}
+          >
+            Retry details
+          </button>
+        </p>
+      ) : detail?.configuration ? (
+        <p>
+          <strong>{detail.configuration}</strong>
+          <br />
+          {detail.electric
+            ? detail.combinedMPGe +
+              " MPGe · " +
+              detail.kWhPer100Miles +
+              " kWh/100 mi"
+            : [
+                detail.cityMPG + " city",
+                detail.highwayMPG + " highway",
+                detail.combinedMPG + " combined MPG",
+              ].join(" · ")}{" "}
+          · {detail.fuel}
+          {detail.cached ? " · Previously retrieved" : ""}
+        </p>
+      ) : (
+        car.trim && <p>{car.trim}</p>
+      )}
     </fieldset>
   );
 }
@@ -308,7 +375,7 @@ function useData(fetcher) {
     E("");
     fetcher()
       .then((v) => live && D(v))
-      .catch((e) => live && E(e.message));
+      .catch((e) => live && E(readableError(e)));
     return () => {
       live = false;
     };
@@ -358,7 +425,7 @@ export function ReviewQueue({ service }) {
       R({});
       reload();
     } catch (e) {
-      M(e.message);
+      M(readableError(e));
     } finally {
       B(false);
     }
@@ -421,7 +488,7 @@ export function ReviewQueue({ service }) {
                 </p>
                 <button
                   onClick={() =>
-                    viewFile(service, i.id).catch((e) => M(e.message))
+                    viewFile(service, i.id).catch((e) => M(readableError(e)))
                   }
                 >
                   View private document
@@ -553,7 +620,9 @@ function Workspace({ role, service, user }) {
     const run = async () => {
       if (
         driver &&
-        ["Documents", "My vehicles", "Overview"].includes(section)
+        ["Documents", "My vehicles", "Overview", "Operating expenses"].includes(
+          section,
+        )
       ) {
         const f = await service.call({ op: "accountFleet" });
         if (live) {
@@ -565,7 +634,7 @@ function Workspace({ role, service, user }) {
           );
         }
       }
-      if (section === "Operating expenses") {
+      if (["My vehicles", "Operating expenses"].includes(section)) {
         const e = await service.call({
           op: "economics",
           role,
@@ -582,7 +651,7 @@ function Workspace({ role, service, user }) {
         if (live) H(r);
       }
     };
-    run().catch((e) => live && P(e.message));
+    run().catch((e) => live && P(readableError(e)));
     return () => {
       live = false;
     };
@@ -612,7 +681,7 @@ function Workspace({ role, service, user }) {
       M(success);
       R((n) => n + 1);
     } catch (e) {
-      M(e.message);
+      M(readableError(e));
     } finally {
       B(false);
     }
@@ -624,6 +693,23 @@ function Workspace({ role, service, user }) {
   }, [profile]);
   const [epaId, setEpaId] = useState("");
 
+  function editVehicle(v) {
+    V(v.id);
+    setEpaId(
+      (v.id === fleet.active ? econ?.selection?.id : null) ||
+        v.selection?.id ||
+        "",
+    );
+    C({
+      ...emptyCar,
+      ...(v.id === fleet.active
+        ? Object.fromEntries(
+            Object.keys(emptyCar).map((k) => [k, profile?.fields?.[k] || ""]),
+          )
+        : {}),
+      ...v.fields,
+    });
+  }
   const current = fleet?.vehicles.find((v) => v.id === vehicle);
   const status = (i) => i.status + (i.reason ? " · " + i.reason : "");
   return (
@@ -751,9 +837,18 @@ function Workspace({ role, service, user }) {
               </label>
               <button disabled={busy}>Save display name</button>
             </form>
-            <p>Registered name · {profile.fields.name}</p>
-            <p>{profile.fields.phone || "Phone unrecorded"}</p>
-            <p>{user.email}</p>
+            <dl>
+              <dt>Registered name</dt>
+              <dd>{profile.fields.name}</dd>
+              <dt>Phone</dt>
+              <dd>{profile.fields.phone || "Not recorded"}</dd>
+              <dt>Email</dt>
+              <dd>
+                {user.email} ·{" "}
+                {user.emailVerified ? "Verified" : "Verification pending"}
+              </dd>
+            </dl>
+
             {profile.profilePhoto && (
               <img src={profile.profilePhoto} alt="Profile" width="80" />
             )}
@@ -777,20 +872,7 @@ function Workspace({ role, service, user }) {
                   <>
                     <button
                       onClick={() => {
-                        V(v.id);
-                        setEpaId(v.selection?.id || "");
-                        C({
-                          ...emptyCar,
-                          ...(v.id === fleet.active
-                            ? Object.fromEntries(
-                                Object.keys(emptyCar).map((k) => [
-                                  k,
-                                  profile?.fields?.[k] || "",
-                                ]),
-                              )
-                            : {}),
-                          ...v.fields,
-                        });
+                        editVehicle(v);
                       }}
                     >
                       Edit vehicle
@@ -1124,7 +1206,7 @@ function Workspace({ role, service, user }) {
                 {i.kind === "document" && (
                   <button
                     onClick={() =>
-                      viewFile(service, i.id).catch((e) => M(e.message))
+                      viewFile(service, i.id).catch((e) => M(readableError(e)))
                     }
                   >
                     View submission
@@ -1134,66 +1216,54 @@ function Workspace({ role, service, user }) {
             ))}
         {section === "Operating expenses" && econ && (
           <>
+            <h3>
+              {fleet?.vehicles.find((v) => v.id === fleet.active)?.label ||
+                "Active vehicle"}
+            </h3>
             <p>
               {econ.selection?.configuration ||
-                econ.issue ||
-                "Select the exact configuration for your registered vehicle."}
+                (econ.options.length
+                  ? "Choose the exact EPA configuration for this vehicle."
+                  : econ.issue || "No matching EPA configuration found.")}
             </p>
-            <button className="secondary" onClick={() => S("My vehicles")}>
+            {econ.selection && (
+              <p>
+                {econ.selection.electric
+                  ? econ.selection.combinedMPGe +
+                    " MPGe · " +
+                    econ.selection.kWhPer100Miles +
+                    " kWh/100 mi"
+                  : [
+                      "City " + (econ.selection.cityMPG ?? "—"),
+                      "Highway " + (econ.selection.highwayMPG ?? "—"),
+                      "Combined " +
+                        (econ.selection.combinedMPG ?? "—") +
+                        " MPG",
+                    ].join(" · ")}
+              </p>
+            )}
+            <button
+              className="secondary"
+              onClick={() => {
+                const car = fleet?.vehicles.find((v) => v.id === fleet.active);
+                S("My vehicles");
+                if (car) editVehicle(car);
+              }}
+            >
               Manage active vehicle
             </button>
-            {econ.options.length > 0 && (
-              <label>
-                EPA configuration
-                <select
-                  value={econ.selection?.id || ""}
-                  onChange={(e) =>
-                    act(
-                      () =>
-                        service.call({
-                          op: "economics",
-                          role,
-                          economicsVersion: 2,
-                          epaId: e.target.value,
-                        }),
-                      "EPA configuration saved.",
-                    )
-                  }
-                >
-                  <option value="">Select configuration</option>
-                  {econ.options.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.label}
-                    </option>
-                  ))}
-                </select>
-              </label>
+            {econ.observed && (
+              <small>
+                {" "}
+                Fuel price observed{" "}
+                {new Date(econ.observed).toLocaleDateString()}
+              </small>
             )}
-            <p>
-              {econ.selection?.cityMPG && (
-                <span>
-                  City {econ.selection.cityMPG} · Highway{" "}
-                  {econ.selection.highwayMPG} ·{" "}
-                </span>
-              )}
-              {econ.selection?.combinedMPGe && (
-                <span>
-                  {econ.selection.combinedMPGe} MPGe ·{" "}
-                  {econ.selection.kWhPer100Miles} kWh/100 mi ·{" "}
-                </span>
-              )}
-              {econ.efficiency ?? "Unavailable"} mi/{econ.unit} ·{" "}
-              {econ.efficiencySource}
-            </p>
-            {!!econ.warning && <p role="status">{econ.warning}</p>}
-            <p>
-              {econ.price ?? "Unavailable"} per {econ.unit} · {econ.priceSource}{" "}
-              {econ.observed && new Date(econ.observed).toLocaleDateString()}
-            </p>
           </>
         )}
         {["Operating expenses", "Saved places"].includes(section) &&
-          profile && (
+          profile &&
+          (section !== "Operating expenses" || econ) && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -1219,7 +1289,13 @@ function Workspace({ role, service, user }) {
                   Object.keys(prefs).every(
                     (k) =>
                       String(prefs[k]) ===
-                      String(profile?.savedSettings?.[k] ?? ""),
+                      String(
+                        profile?.savedSettings?.[k] ??
+                          (k === "efficiency"
+                            ? econ?.manualEfficiency
+                            : null) ??
+                          "",
+                      ),
                   )
                 }
               >
@@ -1232,13 +1308,48 @@ function Workspace({ role, service, user }) {
             {section !== "Ride history" && (
               <p>Live payments and payouts are disabled.</p>
             )}
-            {rows?.length === 0 && <p>No records found.</p>}
-            {rows?.map((r) => (
-              <article key={r.id}>
-                {r.pickup ? r.pickup + " → " + r.dropoff : money(r.amountCents)}{" "}
-                · {r.status || "Recorded"} {r.simulated ? " · simulated" : ""}
-              </article>
-            ))}
+            {rows === null && !problem && <p role="status">Loading records…</p>}
+            {rows?.length === 0 && (
+              <p>
+                {section === "Ride history"
+                  ? "No rides recorded for this account."
+                  : section === "Earnings"
+                    ? "No earnings recorded for this driver."
+                    : "No payment history recorded."}
+              </p>
+            )}
+            {!!rows?.length && (
+              <table>
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>{section === "Ride history" ? "Route" : "Amount"}</th>
+                    <th>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.id}>
+                      <td>
+                        {r.time
+                          ? new Date(r.time).toLocaleDateString()
+                          : "Unrecorded"}
+                      </td>
+                      <td>
+                        {section === "Ride history"
+                          ? [r.pickup, r.dropoff].filter(Boolean).join(" → ") ||
+                            "Route unrecorded"
+                          : money(r.amountCents)}
+                      </td>
+                      <td>
+                        {r.status || "Recorded"}{" "}
+                        {r.simulated ? "· simulated" : ""}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </>
         )}
         {section === "Security and support" && (
