@@ -97,12 +97,18 @@
 .overview-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .overview-list { display: grid; gap: 6px; }
 .overview-submission, .overview-credential { display: flex; align-items: center; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); }
-.overview-submission { width: 100%; justify-content: space-between; text-align: left; color: var(--text); background: transparent; border-right: 0; border-bottom: 0; border-left: 0; cursor: pointer; }
-.overview-submission span { display: grid; gap: 3px; }
-.overview-submission small, .overview-credential span { color: var(--muted); }
+.account-shell .account-layout .overview-submission { display: grid; grid-template-columns: minmax(0, 1fr) minmax(190px, auto); align-items: center; gap: 10px 20px; width: 100%; margin: 0; padding: 12px 14px; text-align: left; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.account-shell .account-layout .overview-submission:is(:hover, :focus-visible) { background: var(--selected); border-color: var(--accent); }
+.overview-submission-main, .overview-submission-meta { display: grid; gap: 4px; min-width: 0; line-height: 1.4; }
+.overview-submission-main strong { font-size: 15px; }
+.overview-submission-main span, .overview-submission-meta span { color: var(--text); }
+.overview-submission-meta { font-size: 13px; }
+.overview-submission-meta strong { color: var(--accent); }
+.overview-credential span { color: var(--muted); }
 .overview-credential strong { min-width: 145px; }
 .overview-credential span { flex: 1; }
 @media (max-width: 900px) { .overview-grid { grid-template-columns: 1fr; } .overview-credential { flex-wrap: wrap; } }
+@media (max-width: 650px) { .account-shell .account-layout .overview-submission { grid-template-columns: 1fr; } .overview-heading { align-items: flex-start; flex-wrap: wrap; } }
 .account-shell nav button span {
   width: 20px;
   text-align: center;
