@@ -73,6 +73,12 @@ export default function Financials({service}) {
     <p>Stripe test balances are snapshots. A test payout is not a bank deposit.</p>
     <div><button disabled={busy} onClick={syncBalances}>Refresh Stripe test balances</button>{' '}
       <button onClick={()=>download(data.driverPayouts,'anyryde-test-payouts.csv')}>Download payout CSV</button></div>
+    <div className="ops-table-wrap"><table><thead><tr><th>Driver</th><th>Stripe account</th><th>Onboarding</th><th>Transfers</th><th>Test payouts</th><th>Checked</th></tr></thead><tbody>
+      {(data.driverAccounts || []).map(row=><tr key={row.driverId}><td>{row.driverId}</td><td>{row.accountId}</td>
+        <td>{row.status === 'ready' ? 'Ready' : row.status === 'onboarding' ? 'Incomplete' : 'Not checked'}</td>
+        <td>{row.transfers}</td><td>{row.payoutsEnabled ? 'Enabled' : 'Unavailable'}</td>
+        <td>{row.checkedAt ? new Date(row.checkedAt).toLocaleString() : 'Refresh to check'}</td></tr>)}
+    </tbody></table></div>
     <div className="ops-table-wrap"><table><thead><tr><th>Driver</th><th>Available</th><th>Pending</th><th>Updated</th></tr></thead><tbody>
       {data.driverBalances.map(row=><tr key={row.driverId}><td>{row.driverId}</td><td>{money(row.availableCents)}</td><td>{money(row.pendingCents)}</td><td>{row.updatedAt?new Date(row.updatedAt).toLocaleString():'Not refreshed'}</td></tr>)}
     </tbody></table></div>

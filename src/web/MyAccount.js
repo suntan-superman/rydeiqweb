@@ -618,6 +618,25 @@ function Workspace({ role, service, user }) {
 
   }
   const [renewing, setRenewing] = useState(false);
+  const [stripeStatus, setStripeStatus] = useState(null);
+  useEffect(() => {
+    if (!driver || section !== "Earnings") return;
+    let active = true;
+    const refreshStatus = () => {
+      if (document.visibilityState === "visible")
+        service.stripe({ op: "accountStatus" })
+          .then(value => { if (active) setStripeStatus(value); })
+          .catch(() => { if (active) setStripeStatus({ status: "unavailable" }); });
+    };
+    refreshStatus();
+    window.addEventListener("focus", refreshStatus);
+    document.addEventListener("visibilitychange", refreshStatus);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refreshStatus);
+      document.removeEventListener("visibilitychange", refreshStatus);
+    };
+  }, [driver, section, service]);
   const [rev, R] = useState(0),
     [busy, B] = useState(false),
     [msg, M] = useState("");
@@ -1291,10 +1310,18 @@ function Workspace({ role, service, user }) {
             {driver && section === "Earnings" && (
               <div className="account-stripe-onboarding">
                 <h3>Stripe test payouts</h3>
-                <p>Set up a sandbox payout account. No real money moves.</p>
-                <button disabled={busy} onClick={startStripeTestOnboarding}>
-                  {busy ? "Opening Stripe…" : "Set up test payouts"}
-                </button>
+                <p role="status">{stripeStatus?.status === "ready"
+                  ? "Test payouts ready · transfers active · no real money moves."
+                  : stripeStatus?.status === "onboarding"
+                    ? "Stripe test onboarding is incomplete."
+                    : stripeStatus?.status === "unavailable"
+                      ? "Could not refresh Stripe status. Return to this page to retry."
+                      : stripeStatus?.status === "not_started"
+                        ? "No Stripe test payout account yet."
+                        : "Checking Stripe test status…"}</p>
+                {stripeStatus?.status !== "ready" && <button disabled={busy} onClick={startStripeTestOnboarding}>
+                  {busy ? "Opening Stripe…" : stripeStatus?.status === "onboarding" ? "Continue test onboarding" : "Set up test payouts"}
+                </button>}
               </div>
             )}
             {section !== "Ride history" && (
