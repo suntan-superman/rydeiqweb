@@ -1,6 +1,7 @@
 import ProfilePicture from './ProfilePicture';
 import AccountIcon from './AccountIcon';
 import AccountOverview from './AccountOverview';
+import MyPassengers from './MyPassengers';
 import { useConfirmAction } from './ConfirmAction';
 import {useDirty,useLeave} from './UnsavedChanges';
 import React, { useCallback, useEffect, useState } from "react";
@@ -600,7 +601,7 @@ function Workspace({ role, service, user }) {
     "Personal profile",
     ...(driver
       ? ["My vehicles", "Documents", "Operating expenses", "Earnings"]
-      : ["Saved places", "Wallet"]),
+      : ["My Passengers", "Saved places", "Wallet"]),
     "Ride history",
     "Security and support",
   ];
@@ -777,6 +778,8 @@ function Workspace({ role, service, user }) {
         {msg && <p role="status">{msg}</p>}
         {!profile && !error && <p>Loading profile…</p>}
         {profile && section === "Overview" && (<AccountOverview profile={profile} user={user} role={role} fleet={fleet} onSection={S} onSubmission={(item) => setParams({ section: item.kind === "vehicle" ? "My vehicles" : "Documents", submission: item.id })} />)}
+        {profile && section === "My Passengers" && <MyPassengers service={service}
+          ownerName={profile.displayName || profile.fields.name || user.displayName} confirmation={confirmation} />}
         {profile && section === "Personal profile" && (
           <>
             <form

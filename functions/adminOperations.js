@@ -453,6 +453,8 @@ async function operationsData(db, simulation, scoped) {
           "Route not recorded",
         date: date(d.createdAt || d.timestamp),
         rider: name(rider) || d.riderInfo?.name || "Rider profile incomplete",
+        bookingAccount: d.booking?.name || name(rider) || d.riderInfo?.name || "Rider profile incomplete",
+        actualPassenger: d.passenger?.name || d.booking?.name || name(rider) || "Rider profile incomplete",
         driver:
           name(driver) ||
           d.driverDetails?.name ||
@@ -510,6 +512,34 @@ async function operationsData(db, simulation, scoped) {
   const all = [...accounts.values()];
   const drivers = all.filter((a) => a.roles.includes("driver")),
     riders = all.filter((a) => a.roles.includes("rider"));
+  // Managed fleet records are the source used by the driver's own account.
+  // Historical application vehicle declarations remain only when no managed
+  // fleet exists for that driver.
+  const managedFleets = await Promise.all(drivers.map(async (a) => ({
+    owner: a, records: await db.collection("accountFleet/" + a.id + "/vehicles").get(),
+  })));
+  for (const { owner, records } of managedFleets) {
+    if (records.empty) continue;
+    for (const [key, old] of vehicles) if (old.owner === owner.id) vehicles.delete(key);
+    const active = dispatchByOwner.get(owner.id)?.vehicleId;
+    const profile = dispatchByOwner.get(owner.id) || {};
+    const application = src.driverApplications.find(d => d._id === owner.id) || {};
+    const { coverage } = require("./accountCoverage");
+    for (const doc of records.docs) {
+      const car = doc.data(), fields = car.fields || {};
+      const legacyFields = doc.id === active ? application.webApplication?.fields : {};
+      vehicles.set(owner.id + "|" + doc.id, {
+        id: owner.id + "|" + doc.id, owner: owner.id, vehicleId: doc.id,
+        name: car.label || [fields.year, fields.make, fields.model].filter(Boolean).join(" ") || "Managed vehicle",
+        driver: owner.name || owner.email, plate: fields.plate || "",
+        fuel: fields.fuel || "", capacity: fields.seats || "",
+        registration: friendly(coverage(profile, legacyFields, "registration", doc.id).status),
+        insurance: friendly(coverage(profile, legacyFields, "insurance", doc.id).status),
+        verification: car.status === "approved" ? "Approved" : friendly(car.status || "Unknown"),
+        current: doc.id === active,
+      });
+    }
+  }
   for (const a of all) {
     const history = rides
       .filter((r) => r.riderId === a.id || r.driverId === a.id)
@@ -585,6 +615,19 @@ async function handle(input, context, workspace) {
       ? fixtureRole === "admin"
       : await isAccountAdmin(context.auth);
   if (!authorized) fail("permission-denied", "Administrator access required.");
+  if (input.op === 'operationsPickupPolicy') {
+    const policy = admin.firestore().doc('appConfig/pickupPolicy');
+    if (input.thresholdFeet === undefined) {
+      const current = await policy.get();
+      return { thresholdFeet: current.get('thresholdFeet') || 500, pinRequired: current.get('pinRequired') === true };
+    }
+    const thresholdFeet = input.thresholdFeet;
+    if (!Number.isInteger(thresholdFeet) || thresholdFeet < 100 || thresholdFeet > 5280)
+      fail('invalid-argument', 'Choose a threshold between 100 and 5,280 feet.');
+    await policy.set({ thresholdFeet,
+      updatedBy: context.auth.uid, updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+    return { thresholdFeet };
+  }
   if (input.op === 'operationsLiveDetail') {
     const uid = input.uid;
     if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/.test(uid)) fail('invalid-argument', 'Invalid driver reference.');
@@ -614,6 +657,7 @@ async function handle(input, context, workspace) {
       applicationStatus: reviewStatus(a),
       eligible: p.eligible === true,
       online: present.online === true,
+      testVehicleOverride: p.testVehicleOverride?.vehicleId === p.vehicleId,
       vehicle: { id: p.vehicleId || '', label: v.label || p.publicVehicleLabel || '', status: v.status || '',
         year: v.fields?.year || '', make: v.fields?.make || '', model: v.fields?.model || '',
         trim: v.fields?.trim || '', plate: v.fields?.plate || p.publicLicensePlate || '',
@@ -622,6 +666,8 @@ async function handle(input, context, workspace) {
         insuranceStatus: require('./accountCoverage').coverage(p, a.webApplication?.fields, 'insurance', p.vehicleId).status,
         photo: [v.photo, ...(Array.isArray(v.photos) ? v.photos : [])].find(url => typeof url === 'string' && /^https:\/\//.test(url)) || null },
       ride: ride?.exists ? { id: ride.id, status: ride.get('status') || '', pickup: ride.get('pickup') || '',
+        booking: ride.get('booking') || null, passenger: ride.get('passenger') ? {
+          name: ride.get('passenger.name'), kind: ride.get('passenger.kind') } : null,
         destination: ride.get('dropoff') || '', fare: ride.get('acceptedBid')?.quote?.totalCents ?? null,
         createdAt: date(ride.get('createdAt')), awardedAt: date(ride.get('awardedAt')) } : null,
     };
@@ -650,6 +696,71 @@ async function handle(input, context, workspace) {
       }))
       .filter((h) => h.time)
       .sort((a, b) => a.time.localeCompare(b.time));
+  }
+  if (input.op === "operationsVehicleOptions" || input.op === "operationsVehicleSwitch") {
+    if (fixtureRole || local) fail("permission-denied", "Use an administrator account.");
+    const uid = input.uid;
+    if (typeof uid !== "string" || !/^[A-Za-z0-9_-]{8,128}$/.test(uid))
+      fail("invalid-argument", "Select a driver account.");
+    const profileRef = db.doc("driverDiscovery/" + uid);
+    const cars = db.collection("accountFleet/" + uid + "/vehicles");
+    if (input.op === "operationsVehicleOptions") {
+      const [profile, list, application, reviews, portrait] = await Promise.all([profileRef.get(), cars.get(), db.doc("driverApplications/" + uid).get(), db.collection("accountReviews").where("uid", "==", uid).get(), db.doc("accountPortraits/" + uid).get()]);
+      if (!profile.exists) fail("not-found", "Driver profile unavailable.");
+      const legacy = vehicle(application.data() || {});
+      const historicalLabel = [legacy.year, legacy.make, legacy.model].filter(Boolean).join(" ");
+      const { coverage } = require("./accountCoverage");
+      const profileData = profile.data() || {};
+      const appFields = application.get("webApplication.fields") || {};
+      return { active: profile.get("vehicleId") || null,
+        photo: portrait.get("image") ? "data:image/jpeg;base64," + portrait.get("image") : null,
+        override: profile.get("testVehicleOverride") || null,
+        vehicles: list.docs.map(car => ({ id: car.id, label: car.get("label") || "Vehicle", status: car.get("status") || "unknown",
+          plate: car.get("fields.plate") || "", fields: car.get("fields") || {},
+          credentials: ["registration", "insurance", "inspection"].map(type => ({ type, ...coverage(profileData, car.id === profileData.vehicleId ? appFields : {}, type, car.id) })) })),
+        license: coverage(profileData, appFields, "license"),
+        reviews: reviews.docs.map(doc => ({ id: doc.id, kind: doc.get("kind") || "", type: doc.get("type") || "", vehicle: doc.get("vehicle") || "", status: doc.get("status") || "", submittedAt: date(doc.get("createdAt") || doc.get("submittedAt")), hasFile: doc.get("kind") === "document" && !!doc.get("path") })),
+        historical: historicalLabel && !list.docs.some(car => (car.get("label") || "").includes(historicalLabel))
+          ? [{ id: uid, label: historicalLabel, status: application.get("webApplication.status") || "unknown" }] : [] };
+    }
+    const selectedVehicle = input.vehicle;
+    if (typeof selectedVehicle !== "string" || !/^[A-Za-z0-9_-]{1,128}$/.test(selectedVehicle) ||
+        input.attested !== true || typeof input.note !== "string" || !input.note.trim() || input.note.length > 500)
+      fail("invalid-argument", "Select an approved vehicle and record the reason for the test override.");
+    const authUser = await admin.auth().getUser(uid);
+    if (authUser.disabled || authUser.customClaims?.anyrydeTestRole)
+      fail("failed-precondition", "Select an enabled existing driver account.");
+    const carRef = cars.doc(selectedVehicle);
+    const activeRide = simulation.doc("standardActiveDrivers/" + uid);
+    const liveRide = db.doc("standardActiveDrivers/" + uid);
+    const presenceRef = db.doc("opsDriverPresence/" + uid);
+    const simulationProfile = simulation.doc("driverDiscovery/" + uid);
+    const result = await db.runTransaction(async tx => {
+      const [profile, car, ride, live, application, simulated] = await Promise.all([
+        tx.get(profileRef), tx.get(carRef), tx.get(activeRide), tx.get(liveRide),
+        tx.get(db.doc("driverApplications/" + uid)), tx.get(simulationProfile),
+      ]);
+      if (!profile.exists || profile.get("eligible") !== true ||
+          !["approved", "active"].includes(application.get("webApplication.status")))
+        fail("failed-precondition", "An approved, verified driver is required.");
+      if (!car.exists || car.get("status") !== "approved")
+        fail("failed-precondition", "Select an approved vehicle.");
+      if (ride.exists || live.exists) fail("failed-precondition", "Finish the active ride before switching vehicles.");
+      const fields = car.get("fields") || {};
+      const patch = { vehicleId: selectedVehicle, publicVehicleLabel: car.get("label") || "Vehicle",
+        publicLicensePlate: fields.plate || "", verifiedPassengerSeats: Number(fields.seats) || 0,
+        powertrain: fields.fuel || "", retiredVehicle: false, online: false,
+        vehicleGeneration: (profile.get("vehicleGeneration") || 0) + 1,
+        testVehicleOverride: { vehicleId: selectedVehicle, by: context.auth.uid,
+          at: new Date().toISOString(), note: input.note.trim() } };
+      tx.set(profileRef, patch, { merge: true });
+      if (simulated.exists) tx.set(simulationProfile, patch, { merge: true });
+      tx.delete(presenceRef);
+      tx.create(db.collection("accountReviewAudit").doc(), { actor: context.auth.uid,
+        owner: uid, vehicle: selectedVehicle, type: "vehicle_test_override", note: input.note.trim(), at: FieldValue.serverTimestamp() });
+      return { active: selectedVehicle, label: patch.publicVehicleLabel };
+    });
+    return result;
   }
   const { id, area, decision, expectedStatus } = input;
   if (typeof id !== "string" || !id || id.includes("/") || id.length > 1500)

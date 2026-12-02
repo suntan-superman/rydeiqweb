@@ -3,6 +3,7 @@ import Appearance from './Appearance';
 import { ReviewQueue } from './MyAccount';
 import SimulationPricing,{SettlementDetail} from './SimulationPricing';
 import LiveOperations from './LiveOperations';
+import PickupPolicySettings from './PickupPolicySettings';
 import React, { useEffect, useState } from "react";
 import { signOut } from "firebase/auth";
 import "./operations.css";
@@ -51,6 +52,8 @@ const labels = {
   roleLabel: "Roles",
   profileStatus: "Profile information",
   rider: "Rider",
+  bookingAccount: "Booking account",
+  actualPassenger: "Actual passenger",
   fare: "Fare",
   fuel: "Fuel / energy",
   registration: "Registration",
@@ -101,7 +104,7 @@ const columns = {
     "insurance",
     "verification",
   ],
-  Rides: ["date", "rider", "driver", "name", "status", "fare", "payment"],
+  Rides: ["date", "bookingAccount", "actualPassenger", "driver", "name", "status", "fare", "payment"],
   Reliability: [
     "name",
     "awarded",
@@ -499,6 +502,8 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
             "restriction",
             "score",
             "winningBid",
+            "bookingAccount",
+            "actualPassenger",
             "cancelReason",
             "receipt",
             "deduction",
@@ -787,6 +792,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
           {error && <p role="alert">{error}</p>}
           {section === 'Live Operations' && <LiveOperations service={service} navigate={(area, recordId) => go(area, 'all', recordId || null)} />}
           {section !== 'Live Operations' && !data && !error && <p role="status">Loading operations…</p>}
+          {data && section === 'Settings' && !id && <PickupPolicySettings service={service} />}
           {data &&
             (record ? (
               details()
