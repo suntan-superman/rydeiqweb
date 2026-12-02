@@ -716,6 +716,20 @@ function Workspace({ role, service, user }) {
       B(false);
     }
   }
+  async function startStripeTestOnboarding() {
+    if (busy) return;
+    B(true);
+    M("");
+    try {
+      const result = await service.stripe({ op: "onboard" });
+      if (result.url) window.location.assign(result.url);
+      else M("Stripe test payout account is ready.");
+    } catch (e) {
+      M(readableError(e));
+    } finally {
+      B(false);
+    }
+  }
   const [displayName, setDisplayName] = useState("");
   useEffect(() => {
     if (profile)
@@ -1274,6 +1288,15 @@ function Workspace({ role, service, user }) {
           )}
         {["Ride history", "Earnings", "Wallet"].includes(section) && (
           <>
+            {driver && section === "Earnings" && (
+              <div className="account-stripe-onboarding">
+                <h3>Stripe test payouts</h3>
+                <p>Set up a sandbox payout account. No real money moves.</p>
+                <button disabled={busy} onClick={startStripeTestOnboarding}>
+                  {busy ? "Opening Stripe…" : "Set up test payouts"}
+                </button>
+              </div>
+            )}
             {section !== "Ride history" && (
               <p>Live payments and payouts are disabled.</p>
             )}
