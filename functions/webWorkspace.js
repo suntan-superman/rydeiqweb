@@ -133,6 +133,10 @@ async function handle(
   if (['passengerList','passengerSave','passengerRemove','pickupPolicy'].includes(op))
     return require('./passengerManagement').handle(input, context.auth);
   if (op === 'personalRecords') return require('./mobilePersonal').personalRequest(input,context.auth);
+  if (op === 'rideMessageSend') return require('./rideCommunications').send(input,context.auth);
+  if (op === 'rideMessageList') return require('./rideCommunications').list(input,context.auth);
+  if (['financialOverview','financialExpenseAdd'].includes(op))
+    return require('./financialOperations').handle(input,context.auth);
   const workspace = await testWorkspace(context.auth, false);
   if (op === 'rideParticipant') {
     if (!['rider', 'driver'].includes(role) || typeof input.rideId !== 'string' ||
@@ -146,8 +150,8 @@ async function handle(
       const booking = ride.get('booking') || {};
       return { name: passenger.name || 'Passenger',
         photo: passenger.photo ? 'data:image/jpeg;base64,' + passenger.photo : null,
-        instructions: passenger.instructions || '', phone: passenger.phone || '',
-        bookingName: booking.name || 'Booking account', bookingPhone: booking.phone || '',
+        instructions: passenger.instructions || '',
+        bookingName: booking.name || 'Booking account',
         bookedForOther: passenger.kind !== 'self' };
     }
     const other = role === 'rider' ? ride.get('driverId') : ride.get('riderId');

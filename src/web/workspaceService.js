@@ -35,10 +35,14 @@ export function workspace() {
         storage = getStorage(app);
       if (local) connectStorageEmulator(storage, '127.0.0.1', 19199);
       const call = httpsCallable(cfg.fn || getFunctions(app), 'webWorkspace');
+      const communication = httpsCallable(cfg.fn || getFunctions(app), 'adminCommunications');
+      const stripe = httpsCallable(cfg.fn || getFunctions(app), 'stripeTest');
       return {
         auth: cfg.auth,
         local,
         call: async (data) => (await call(data)).data,
+        communication: async data => (await communication(data)).data,
+        stripe: async data => (await stripe(data)).data,
         subscribePresence: (onData, onError) => onSnapshot(
           query(collection(getFirestore(app), 'opsDriverPresence'), where('online', '==', true), limit(200)),
           snapshot => onData(snapshot.docs.map(doc => ({ uid: doc.id, ...doc.data(),

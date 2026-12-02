@@ -332,3 +332,12 @@
   flex: none;
   margin: 0;
 }
+.ops-financials { display:grid; gap:16px; }
+.ops-financials .ops-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:12px; }
+.ops-financial-metric { border:1px solid var(--line,#c4d1c9); border-radius:10px; padding:12px; display:grid; gap:6px; }
+.ops-financial-metric strong { font-size:1.25rem; }
+.ops-expense-form { display:flex; flex-wrap:wrap; gap:12px; align-items:end; }
+.ops-expense-form label { display:grid; gap:4px; min-width:160px; }
+.ops-table-wrap { overflow-x:auto; }
+.ops-table-wrap table { width:100%; border-collapse:collapse; }
+.ops-table-wrap th,.ops-table-wrap td { padding:10px; border-bottom:1px solid var(--line,#c4d1c9); text-align:left; }

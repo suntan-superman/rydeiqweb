@@ -4,6 +4,8 @@ import { ReviewQueue } from './MyAccount';
 import SimulationPricing,{SettlementDetail} from './SimulationPricing';
 import LiveOperations from './LiveOperations';
 import PickupPolicySettings from './PickupPolicySettings';
+import Financials from './Financials';
+import Communications from './Communications';
 import React, { useEffect, useState } from "react";
 import { signOut } from "firebase/auth";
 import "./operations.css";
@@ -19,6 +21,8 @@ const sections = [
   "Rides",
   "Reliability",
   "Pricing",
+  "Financials",
+  "Communications",
   "Support",
   "Incidents",
   "Settings",
@@ -247,7 +251,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
   const [vehicleReason, setVehicleReason] = useState("");
   const [driverTab, setDriverTab] = useState("Overview");
   const [preview, setPreview] = useState(null);
-  const needsOperations = view.section !== 'Live Operations';
+  const needsOperations = !['Live Operations','Financials','Communications'].includes(view.section);
   useEffect(() => {
     if (!needsOperations) return;
     let active = true;
@@ -434,6 +438,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
         {section === "Drivers" && (vehicleOptions?.photo ? <img className="ops-driver-photo" src={vehicleOptions.photo} alt="" /> : <span className="ops-driver-avatar" aria-hidden="true">{(record.name || "D").charAt(0)}</span>)}
         <div><h2>{record.name}</h2>{section === "Drivers" && <span>{record.email || "Driver account"}</span>}</div>
         {section === "Drivers" && vehicleOptions && <strong>{title(record.status || "unknown")} · {record.online ? "Online" : "Offline"} · {record.eligible ? "Eligible for dispatch" : "Dispatch eligibility unconfirmed"} · Current: {vehicleOptions.vehicles.find(v => v.id === vehicleOptions.active)?.label || "None selected"}</strong>}
+        {section === "Drivers" && <button onClick={() => go('Communications','all',record.id)}>Message driver</button>}
         </div>
         {section === "Drivers" && <nav className="ops-driver-tabs" aria-label="Driver details">{["Overview", "Vehicles", "Documents", "Rides and earnings", "Reviews", "Settings"].map(tab => <button type="button" key={tab} aria-current={driverTab === tab ? "page" : undefined} onClick={() => setDriverTab(tab)}>{tab}</button>)}</nav>}
         {section === "Drivers" && driverTab === "Overview" && <div className="ops-driver-overview"><section><h3>Account</h3><p>{record.email || "Email not recorded"}</p><p>{record.phone || "Phone not recorded"}</p><p>Application: {title(record.status || "unknown")}</p></section><section><h3>Dispatch</h3><p>{record.eligible ? "Verified for dispatch" : "Eligibility not confirmed"}</p><p>{record.online ? "Online" : "Offline"}</p><p>Current vehicle: {vehicleOptions?.vehicles.find(v => v.id === vehicleOptions.active)?.label || "None selected"}</p><button onClick={() => setDriverTab("Vehicles")}>View vehicles</button></section><section><h3>Credentials</h3><p>License: {title(vehicleOptions?.license?.status || "unrecorded")}</p><p>Expires: {vehicleOptions?.license?.expires || "Not recorded"}</p><p>{vehicleOptions?.reviews?.filter(v => v.status === "pending").length || 0} pending submissions</p><button onClick={() => setDriverTab("Documents")}>View documents</button></section></div>}
@@ -791,6 +796,8 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
           </div>}
           {error && <p role="alert">{error}</p>}
           {section === 'Live Operations' && <LiveOperations service={service} navigate={(area, recordId) => go(area, 'all', recordId || null)} />}
+          {section === 'Financials' && <Financials service={service} />}
+          {section === 'Communications' && <Communications service={service} initialDriverId={id} />}
           {section !== 'Live Operations' && !data && !error && <p role="status">Loading operations…</p>}
           {data && section === 'Settings' && !id && <PickupPolicySettings service={service} />}
           {data &&
