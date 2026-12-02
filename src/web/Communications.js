@@ -4,7 +4,6 @@ export default function Communications({service,initialDriverId}) {
   const [kind,setKind]=useState(initialDriverId?'individual':'online');
   const [value,setValue]=useState(initialDriverId || '');
   const [body,setBody]=useState('');
-  const [sms,setSms]=useState(false);
   const [preview,setPreview]=useState(null);
   const [history,setHistory]=useState([]);
   const [error,setError]=useState('');
@@ -17,7 +16,7 @@ export default function Communications({service,initialDriverId}) {
   },[service]);
   useEffect(()=>{if(initialDriverId){setKind('individual');setValue(initialDriverId);setPreview(null);}},[initialDriverId]);
   function payload(){return {target:{kind,...(['individual','market','capability'].includes(kind)?{[kind==='individual'?'uid':'value']:value}:{})},
-    body,channels:sms?['in_app','push','sms']:['in_app','push']};}
+    body,channels:['in_app','push']};}
   async function check(){setBusy(true);setError('');try{setPreview(await service.communication({op:'preview',...payload()}));}
     catch(e){setError(e.message);}finally{setBusy(false);}}
   async function send(){setBusy(true);setError('');try{
@@ -31,7 +30,7 @@ export default function Communications({service,initialDriverId}) {
     try{setReplies(await service.communication({op:'thread',messageId,driverId}));}
     catch(e){setError(e.message);}}
   return <section className="ops-communications">
-    <p>Push and in-app messaging are the default. SMS uses the existing AnyRyde Twilio number only when selected.</p>
+    <p>Messages are delivered in the app and by push notification. SMS is temporarily unavailable.</p>
     <div className="ops-expense-form">
       <label>Recipients<select value={kind} onChange={e=>{setKind(e.target.value);setPreview(null);setValue('');}}>
         <option value="individual">Individual driver</option><option value="online">Online drivers</option>
@@ -42,10 +41,9 @@ export default function Communications({service,initialDriverId}) {
           :<input value={value} onChange={e=>{setValue(e.target.value);setPreview(null);}} />}</label>}
     </div>
     <label>Message<textarea maxLength={320} value={body} onChange={e=>{setBody(e.target.value);setPreview(null);}} rows={4} /></label>
-    <label><input type="checkbox" checked={sms} onChange={e=>{setSms(e.target.checked);setPreview(null);}} /> Add SMS delivery</label>
     <div><button disabled={busy||!body.trim()} onClick={check}>Preview recipients and cost</button></div>
     {preview && <div className="ops-financial-metric"><strong>{preview.recipientCount} driver{preview.recipientCount===1?'':'s'}</strong>
-      <span>{sms?`${preview.smsRecipientCount} SMS recipients · estimated provider cost $${(preview.estimatedCostCents/100).toFixed(2)}${preview.excludesCarrierFees?' plus carrier fees':''}`:'Push and in-app delivery · no paid message cost'}</span>
+      <span>Push and in-app delivery · no paid message cost</span>
       <button disabled={busy||!preview.recipientCount} onClick={send}>Send message</button></div>}
     {!!error && <p role="status">{error}</p>}
     <h2>Message history</h2>
