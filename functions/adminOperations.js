@@ -632,7 +632,7 @@ async function handle(input, context, workspace) {
     const uid = input.uid;
     if (typeof uid !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/.test(uid)) fail('invalid-argument', 'Invalid driver reference.');
     const accountDb = admin.firestore();
-    const [accountProfile, simulatedProfile, presence, accountApplication, simulatedApplication, portrait, fleet] = await Promise.all([
+    const [accountProfile, simulatedProfile, presence, accountApplication, simulatedApplication, portrait, fleet, driverRides] = await Promise.all([
       accountDb.doc('driverDiscovery/' + uid).get(),
       simulation.doc('driverDiscovery/' + uid).get(),
       admin.firestore().doc('opsDriverPresence/' + uid).get(),
@@ -640,6 +640,7 @@ async function handle(input, context, workspace) {
       simulation.doc('driverApplications/' + uid).get(),
       accountDb.doc('accountPortraits/' + uid).get(),
       accountDb.collection('accountFleet/' + uid + '/vehicles').limit(30).get(),
+      simulation.collection('rideRequests').where('driverId','==',uid).limit(50).get(),
     ]);
     const profile = accountProfile.exists ? accountProfile : simulatedProfile;
     const application = accountApplication.exists ? accountApplication : simulatedApplication;
@@ -648,6 +649,9 @@ async function handle(input, context, workspace) {
     const v = fleet.docs.find(item => item.id === p.vehicleId)?.data() || {};
     const rideId = present.rideId;
     const ride = rideId ? await simulation.doc('rideRequests/' + rideId).get() : null;
+    const recordedRides=driverRides.docs.map(item=>({id:item.id,status:item.get('status')||'',
+      pickup:item.get('pickup')||'',destination:item.get('dropoff')||'',
+      createdAt:date(item.get('createdAt'))})).sort((a,b)=>String(b.createdAt).localeCompare(String(a.createdAt)));
     return {
       uid,
       name: contact({ ...p, ...a }).name || p.displayName || '',
@@ -658,6 +662,8 @@ async function handle(input, context, workspace) {
       eligible: p.eligible === true,
       online: present.online === true,
       testVehicleOverride: p.testVehicleOverride?.vehicleId === p.vehicleId,
+      reliability:{recorded:recordedRides.length,completed:recordedRides.filter(item=>item.status==='completed').length},
+      rideHistory:recordedRides.slice(0,20),
       vehicle: { id: p.vehicleId || '', label: v.label || p.publicVehicleLabel || '', status: v.status || '',
         year: v.fields?.year || '', make: v.fields?.make || '', model: v.fields?.model || '',
         trim: v.fields?.trim || '', plate: v.fields?.plate || p.publicLicensePlate || '',

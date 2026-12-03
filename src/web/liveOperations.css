@@ -25,6 +25,22 @@
 .ops-live-close { float: right; }
 .ops-live-vehicle-photo { width: 100%; max-height: 160px; object-fit: contain; }
 .ops-live-links { display: flex; flex-wrap: wrap; gap: 8px; }
+.ops-live-links button, .ops-live-overlay button, .ops-conversation button { color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; min-height: 36px; padding: 6px 10px; cursor: pointer; }
+.ops-live-links button:hover, .ops-live-overlay button:hover, .ops-conversation button:hover { background: var(--selected); }
+.ops-live-overlay { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ops-live-overlay-bar, .ops-conversation-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ops-live-detail-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; }
+.ops-live-detail-tabs button[aria-current="page"] { background: var(--selected); font-weight: 700; }
+.ops-live-vehicle { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 8px 0; font-size: 13px; }
+.ops-live-vehicle strong, .ops-live-vehicle span { display: block; }
+.ops-live-vehicle span { color: var(--accent); font-size: 12px; }
+.ops-conversation { display: grid; gap: 10px; }
+.ops-conversation-history { max-height: 250px; overflow-y: auto; display: grid; gap: 7px; }
+.ops-conversation-history p { display: grid; gap: 3px; margin: 0; padding: 9px; border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
+.ops-conversation-history time { color: var(--muted); font-size: 11px; }
+.ops-conversation label { display: grid; gap: 5px; font-size: 13px; }
+.ops-conversation textarea { width: 100%; box-sizing: border-box; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 7px; padding: 8px; }
+.ops-conversation-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .ops-live-legend { flex-wrap: wrap; }
 .ops-live-legend span { display: flex; align-items: center; gap: 5px; }
 .ops-live-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }

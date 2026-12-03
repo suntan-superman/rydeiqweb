@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import DriverConversation from './DriverConversation';
 import './liveOperations.css';
 
 const BAKERSFIELD = { lat: 35.3733, lng: -119.0187 };
@@ -60,6 +61,8 @@ export default function LiveOperations({ service, navigate }) {
   const [mapError, setMapError] = useState(''), [dataError, setDataError] = useState(''), [search, setSearch] = useState(''), [filter, setFilter] = useState('all');
   const [expanded, setExpanded] = useState(false), [now, setNow] = useState(Date.now());
   const [mapReady, setMapReady] = useState(false);
+  const [overlay,setOverlay]=useState(''),[driverTab,setDriverTab]=useState('Overview');
+  const [vehicleOptions,setVehicleOptions]=useState(null),[overlayError,setOverlayError]=useState('');
   const [theme, setTheme] = useState(document.documentElement.dataset.theme || 'light');
   const themeRef = useRef(theme);
   themeRef.current = theme;
@@ -93,10 +96,17 @@ export default function LiveOperations({ service, navigate }) {
   }, [service]);
   useEffect(() => {
     if (!selected) { setDetails(null); return; }
+    setOverlay('');setDriverTab('Overview');setVehicleOptions(null);
     let active = true;
     service.call({ op: 'operationsLiveDetail', uid: selected }).then(value => { if (active) setDetails(value); }).catch(e => { if (active) setDataError(e.message); });
     return () => { active = false; };
   }, [service, selected]);
+  useEffect(()=>{if(!selected||!['vehicles','details'].includes(overlay))return;
+    let active=true;service.call({op:'operationsVehicleOptions',uid:selected})
+      .then(value=>{if(active){setVehicleOptions(value);setOverlayError('');}})
+      .catch(error=>{if(active)setOverlayError(error.message);});
+    return()=>{active=false;};
+  },[service,selected,overlay]);
   const counts = useMemo(() => ({ online: drivers.length, active: drivers.filter(d => statusOf(d, now) === 'active').length,
     available: drivers.filter(d => statusOf(d, now) === 'available').length, stale: drivers.filter(d => statusOf(d, now) === 'stale').length }), [drivers, now]);
   const shown = useMemo(() => drivers.filter(d => (filter === 'all' || statusOf(d, now) === filter) &&
@@ -161,12 +171,48 @@ export default function LiveOperations({ service, navigate }) {
       {selected && <aside className="ops-live-detail"><button className="ops-live-close" onClick={() => setSelected(null)} aria-label="Close driver details">×</button>
         {details?.uid === selected ? <><div className="ops-live-person">{details.photo ? <img alt="Driver" src={details.photo} /> : <div className="ops-live-avatar">{details.name?.slice(0, 1) || 'D'}</div>}<div><h3>{details.name || 'Driver'}</h3><p>{phone(details.phone)}</p></div></div>
           <dl><dt>Application</dt><dd>{label(details.applicationStatus)}</dd><dt>Eligibility</dt><dd>{details.eligible ? 'Verified' : 'Not verified'}</dd><dt>Operational status</dt><dd>{label(statusOf(drivers.find(d => d.uid === selected) || {}, now))}</dd><dt>Last location</dt><dd>{drivers.find(d => d.uid === selected)?.updatedAt ? `${when(drivers.find(d => d.uid === selected).updatedAt)} · ${age(drivers.find(d => d.uid === selected).updatedAt, now)}` : 'Not yet reported'}</dd></dl>
-          <h4>Vehicle</h4><p>{[details.vehicle.year, details.vehicle.make, details.vehicle.model, details.vehicle.trim].filter(Boolean).join(' ') || details.vehicle.label || 'Vehicle unavailable'}</p>
+          <h4>Vehicle</h4><p>{[details.vehicle.year, details.vehicle.make, details.vehicle.model].filter(Boolean).join(' ') || details.vehicle.label || 'Vehicle unavailable'}</p>
           {details.testVehicleOverride && <p>Administrator test override active for this vehicle. Credential records retain their original status.</p>}
           <dl><dt>Plate</dt><dd>{[details.vehicle.plate, details.vehicle.state].filter(Boolean).join(' · ') || 'Unavailable'}</dd><dt>Passenger seats</dt><dd>{details.vehicle.seats ?? 'Unavailable'}</dd><dt>Fuel</dt><dd>{label(details.vehicle.fuel)}</dd><dt>Approval</dt><dd>{label(details.vehicle.status)}</dd><dt>Insurance</dt><dd>{label(details.vehicle.insuranceStatus)}</dd></dl>
           {details.vehicle.photo && <img className="ops-live-vehicle-photo" alt="Vehicle" src={details.vehicle.photo} />}
           {details.ride && <><h4>Active ride</h4><dl><dt>Reference</dt><dd>{details.ride.id}</dd><dt>Status</dt><dd>{label(details.ride.status)}</dd><dt>Booking account</dt><dd>{details.ride.booking?.name || 'Rider account'}</dd><dt>Actual passenger</dt><dd>{details.ride.passenger?.name || details.ride.booking?.name || 'Rider account'}</dd><dt>Pickup</dt><dd>{details.ride.pickup || 'Unavailable'}</dd><dt>Destination</dt><dd>{details.ride.destination || 'Unavailable'}</dd><dt>Accepted fare</dt><dd>{details.ride.fare == null ? 'Unavailable' : `$${(Number(details.ride.fare) / 100).toFixed(2)}`}</dd><dt>Created</dt><dd>{when(details.ride.createdAt)}</dd></dl></>}
-          <div className="ops-live-links"><button onClick={() => navigate('Drivers', details.uid)}>Driver record</button><button onClick={() => navigate('Communications', details.uid)}>Message driver</button><button onClick={() => navigate('Vehicles')}>Vehicles</button>{details.ride && <button onClick={() => navigate('Rides', 'simulation/' + details.ride.id)}>Ride record</button>}</div>
+          <div className="ops-live-links"><button onClick={() => setOverlay('messages')}>Message driver</button>
+            <button onClick={() => setOverlay('details')}>Driver details</button>
+            <button onClick={() => setOverlay('vehicles')}>Driver vehicles</button>
+            {details.ride && <button onClick={() => navigate('Rides', 'simulation/' + details.ride.id)}>Ride record</button>}</div>
+          {overlay&&<section className="ops-live-overlay"><div className="ops-live-overlay-bar"><strong>{overlay==='messages'?'Messages':overlay==='vehicles'?'Driver vehicles':'Driver details'}</strong>
+            <button onClick={()=>setOverlay('')} aria-label="Close contextual panel">Close</button></div>
+            {overlay==='messages'&&<DriverConversation key={details.uid} service={service} driverId={details.uid}
+              driverName={details.name} photo={details.photo} onOpenWorkspace={()=>navigate('Communications',details.uid)}/>}
+            {overlay==='details'&&<><nav className="ops-live-detail-tabs" aria-label="Driver information">
+              {['Overview','Credentials','Reliability','Ride history'].map(tab=><button key={tab} type="button"
+                aria-current={driverTab===tab?'page':undefined} onClick={()=>setDriverTab(tab)}>{tab}</button>)}
+              </nav>
+              {driverTab==='Overview'&&<dl><dt>Application</dt><dd>{label(details.applicationStatus)}</dd>
+                <dt>Dispatch</dt><dd>{details.testVehicleOverride?'Eligible for simulated rides by administrator override':details.eligible?'Eligible for dispatch':'Not eligible for dispatch'}</dd>
+                <dt>Current vehicle</dt><dd>{[details.vehicle.year,details.vehicle.make,details.vehicle.model].filter(Boolean).join(' ')}</dd></dl>}
+              {driverTab==='Credentials'&&<dl><dt>License</dt><dd>{label(vehicleOptions?.license?.status)}</dd>
+                <dt>Expires</dt><dd>{vehicleOptions?.license?.expires||'Not recorded'}</dd>
+                <dt>Insurance</dt><dd>{label(details.vehicle.insuranceStatus)}</dd>
+                <dt>Pending reviews</dt><dd>{vehicleOptions?.reviews?.filter(r=>r.status==='pending').length??'Loading…'}</dd></dl>}
+              {driverTab==='Reliability'&&<dl><dt>Recorded rides</dt><dd>{details.reliability?.recorded??'Unavailable'}</dd>
+                <dt>Completed</dt><dd>{details.reliability?.completed??'Unavailable'}</dd>
+                <dt>Completion</dt><dd>{details.reliability?.recorded?`${Math.round(100*details.reliability.completed/details.reliability.recorded)}%`:'No recorded rides'}</dd></dl>}
+              {driverTab==='Ride history'&&<div className="ops-live-rides">{details.rideHistory?.length?
+                details.rideHistory.map(ride=><p key={ride.id}>{label(ride.status)} · {ride.pickup||'Pickup unavailable'} → {ride.destination||'Destination unavailable'}
+                  <small> {when(ride.createdAt)}</small></p>):<p>No recorded rides for this driver.</p>}</div>}
+              <button onClick={()=>navigate('Drivers',details.uid)}>Open full driver record</button></>}
+            {overlay==='vehicles'&&<>{overlayError&&<p role="alert">{overlayError}</p>}
+              {vehicleOptions?vehicleOptions.vehicles.map(vehicle=><div className="ops-live-vehicle" key={vehicle.id}>
+                <strong>{[vehicle.fields?.year,vehicle.fields?.make,vehicle.fields?.model].filter(Boolean).join(' ')||vehicle.label}</strong>
+                {vehicle.id===vehicleOptions.active&&<span>Current dispatch vehicle</span>}
+                <p>{label(vehicle.status)} · {vehicle.plate||'Plate not recorded'}</p>
+                <details><summary>Credentials and details</summary>
+                  {vehicle.credentials?.map(credential=><p key={credential.type}>{label(credential.type)}: {label(credential.status)}</p>)}
+                  <p>Passenger seats: {vehicle.fields?.seats??'Not recorded'}</p></details>
+              </div>):<p>Loading this driver's vehicles…</p>}
+              <button onClick={()=>navigate('Drivers',details.uid)}>Manage in full driver record</button></>}
+          </section>}
         </> : <p>Loading driver details…</p>}</aside>}
     </div><div className="ops-live-legend"><span><i className="active" /> On a ride</span><span><i className="available" /> Online and available</span><span><i className="stale" /> Stale or unconfirmed</span></div>
   </div>;
