@@ -170,9 +170,9 @@ export default function LiveOperations({ service, navigate }) {
       </div>}
       {selected && <aside className="ops-live-detail"><button className="ops-live-close" onClick={() => setSelected(null)} aria-label="Close driver details">×</button>
         {details?.uid === selected ? <><div className="ops-live-person">{details.photo ? <img alt="Driver" src={details.photo} /> : <div className="ops-live-avatar">{details.name?.slice(0, 1) || 'D'}</div>}<div><h3>{details.name || 'Driver'}</h3><p>{phone(details.phone)}</p></div></div>
-          <div className="ops-live-links"><button onClick={() => setOverlay('messages')}>Message driver</button>
-            <button onClick={() => setOverlay('details')}>Driver details</button>
-            <button onClick={() => setOverlay('vehicles')}>Driver vehicles</button></div>
+          <div className="ops-live-links"><button onClick={() => setOverlay('messages')}>Message</button>
+            <button onClick={() => setOverlay('details')}>Driver Info</button>
+            <button onClick={() => setOverlay('vehicles')}>Vehicle(s)</button></div>
           {!overlay&&<><dl><dt>Application</dt><dd>{label(details.applicationStatus)}</dd><dt>Eligibility</dt><dd>{details.eligible ? 'Verified' : 'Not verified'}</dd><dt>Operational status</dt><dd>{label(statusOf(drivers.find(d => d.uid === selected) || {}, now))}</dd><dt>Last location</dt><dd>{drivers.find(d => d.uid === selected)?.updatedAt ? `${when(drivers.find(d => d.uid === selected).updatedAt)} · ${age(drivers.find(d => d.uid === selected).updatedAt, now)}` : 'Not yet reported'}</dd></dl>
           <h4>Vehicle</h4><p>{[details.vehicle.year, details.vehicle.make, details.vehicle.model].filter(Boolean).join(' ') || details.vehicle.label || 'Vehicle unavailable'}</p>
           {details.testVehicleOverride && <p>Administrator test override active for this vehicle. Credential records retain their original status.</p>}
