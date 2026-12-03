@@ -30,7 +30,10 @@
 .ops-live-overlay { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
 .ops-live-overlay-bar, .ops-conversation-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ops-live-detail-tabs { display: flex; flex-wrap: wrap; gap: 5px; margin: 10px 0; }
-.ops-live-detail-tabs button[aria-current="page"] { background: var(--selected); font-weight: 700; }
+.ops-shell .ops-live-detail-tabs button[aria-current="page"] { background: var(--selected); color: var(--text); border-color: var(--accent); font-weight: 700; }
+[data-theme=dark] .ops-shell :is(.ops-live-links,.ops-live-overlay,.ops-conversation) button { background: var(--surface); color: var(--text); border-color: var(--line); }
+[data-theme=dark] .ops-shell :is(.ops-live-links,.ops-live-overlay,.ops-conversation) button:hover { background: var(--selected); color: var(--text); }
+[data-theme=dark] .ops-shell .ops-live-detail-tabs button[aria-current="page"] { background: var(--selected); color: var(--text); border-color: var(--accent); }
 .ops-live-vehicle { border: 1px solid var(--line); border-radius: 8px; padding: 10px; margin: 8px 0; font-size: 13px; }
 .ops-live-vehicle strong, .ops-live-vehicle span { display: block; }
 .ops-live-vehicle span { color: var(--accent); font-size: 12px; }
