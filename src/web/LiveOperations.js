@@ -170,16 +170,16 @@ export default function LiveOperations({ service, navigate }) {
       </div>}
       {selected && <aside className="ops-live-detail"><button className="ops-live-close" onClick={() => setSelected(null)} aria-label="Close driver details">×</button>
         {details?.uid === selected ? <><div className="ops-live-person">{details.photo ? <img alt="Driver" src={details.photo} /> : <div className="ops-live-avatar">{details.name?.slice(0, 1) || 'D'}</div>}<div><h3>{details.name || 'Driver'}</h3><p>{phone(details.phone)}</p></div></div>
-          <dl><dt>Application</dt><dd>{label(details.applicationStatus)}</dd><dt>Eligibility</dt><dd>{details.eligible ? 'Verified' : 'Not verified'}</dd><dt>Operational status</dt><dd>{label(statusOf(drivers.find(d => d.uid === selected) || {}, now))}</dd><dt>Last location</dt><dd>{drivers.find(d => d.uid === selected)?.updatedAt ? `${when(drivers.find(d => d.uid === selected).updatedAt)} · ${age(drivers.find(d => d.uid === selected).updatedAt, now)}` : 'Not yet reported'}</dd></dl>
+          <div className="ops-live-links"><button onClick={() => setOverlay('messages')}>Message driver</button>
+            <button onClick={() => setOverlay('details')}>Driver details</button>
+            <button onClick={() => setOverlay('vehicles')}>Driver vehicles</button></div>
+          {!overlay&&<><dl><dt>Application</dt><dd>{label(details.applicationStatus)}</dd><dt>Eligibility</dt><dd>{details.eligible ? 'Verified' : 'Not verified'}</dd><dt>Operational status</dt><dd>{label(statusOf(drivers.find(d => d.uid === selected) || {}, now))}</dd><dt>Last location</dt><dd>{drivers.find(d => d.uid === selected)?.updatedAt ? `${when(drivers.find(d => d.uid === selected).updatedAt)} · ${age(drivers.find(d => d.uid === selected).updatedAt, now)}` : 'Not yet reported'}</dd></dl>
           <h4>Vehicle</h4><p>{[details.vehicle.year, details.vehicle.make, details.vehicle.model].filter(Boolean).join(' ') || details.vehicle.label || 'Vehicle unavailable'}</p>
           {details.testVehicleOverride && <p>Administrator test override active for this vehicle. Credential records retain their original status.</p>}
           <dl><dt>Plate</dt><dd>{[details.vehicle.plate, details.vehicle.state].filter(Boolean).join(' · ') || 'Unavailable'}</dd><dt>Passenger seats</dt><dd>{details.vehicle.seats ?? 'Unavailable'}</dd><dt>Fuel</dt><dd>{label(details.vehicle.fuel)}</dd><dt>Approval</dt><dd>{label(details.vehicle.status)}</dd><dt>Insurance</dt><dd>{label(details.vehicle.insuranceStatus)}</dd></dl>
           {details.vehicle.photo && <img className="ops-live-vehicle-photo" alt="Vehicle" src={details.vehicle.photo} />}
           {details.ride && <><h4>Active ride</h4><dl><dt>Reference</dt><dd>{details.ride.id}</dd><dt>Status</dt><dd>{label(details.ride.status)}</dd><dt>Booking account</dt><dd>{details.ride.booking?.name || 'Rider account'}</dd><dt>Actual passenger</dt><dd>{details.ride.passenger?.name || details.ride.booking?.name || 'Rider account'}</dd><dt>Pickup</dt><dd>{details.ride.pickup || 'Unavailable'}</dd><dt>Destination</dt><dd>{details.ride.destination || 'Unavailable'}</dd><dt>Accepted fare</dt><dd>{details.ride.fare == null ? 'Unavailable' : `$${(Number(details.ride.fare) / 100).toFixed(2)}`}</dd><dt>Created</dt><dd>{when(details.ride.createdAt)}</dd></dl></>}
-          <div className="ops-live-links"><button onClick={() => setOverlay('messages')}>Message driver</button>
-            <button onClick={() => setOverlay('details')}>Driver details</button>
-            <button onClick={() => setOverlay('vehicles')}>Driver vehicles</button>
-            {details.ride && <button onClick={() => navigate('Rides', 'simulation/' + details.ride.id)}>Ride record</button>}</div>
+          {details.ride&&<button onClick={() => navigate('Rides', 'simulation/' + details.ride.id)}>Open ride record</button>}</>}
           {overlay&&<section className="ops-live-overlay"><div className="ops-live-overlay-bar"><strong>{overlay==='messages'?'Messages':overlay==='vehicles'?'Driver vehicles':'Driver details'}</strong>
             <button onClick={()=>setOverlay('')} aria-label="Close contextual panel">Close</button></div>
             {overlay==='messages'&&<DriverConversation key={details.uid} service={service} driverId={details.uid}
