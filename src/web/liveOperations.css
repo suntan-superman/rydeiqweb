@@ -54,4 +54,6 @@
 .ops-live-error { color: var(--danger); }
 .ops-live-expanded { position: fixed; inset: 0; z-index: 1000; padding: 14px; background: var(--surface); grid-template-rows: auto auto auto minmax(0, 1fr) auto; overflow: auto; }
 .ops-live-expanded .ops-live-body, .ops-live-expanded .ops-live-map { min-height: 0; height: 100%; }
+.ops-live-expanded .ops-live-detail { width: min(540px, 38%); padding: 20px 24px; }
+.ops-live-expanded .ops-conversation-history { max-height: min(48vh, 520px); }
 @media (max-width: 800px) { .ops-live-stats, .ops-live-controls { flex-wrap: wrap; } .ops-live-body { min-height: 430px; } .ops-live-map { min-height: 430px; } .ops-live-detail { position: absolute; inset: auto 0 0; width: 100%; max-height: 45%; border-left: 0; border-top: 1px solid var(--line); } }
