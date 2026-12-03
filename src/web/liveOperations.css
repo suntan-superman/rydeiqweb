@@ -38,6 +38,7 @@
 .ops-live-vehicle strong, .ops-live-vehicle span { display: block; }
 .ops-live-vehicle span { color: var(--accent); font-size: 12px; }
 .ops-conversation { display: grid; gap: 10px; }
+.ops-conversation .ops-conversation-notice { background: var(--selected); color: var(--text); border-color: var(--accent); text-align: left; font-weight: 700; }
 .ops-conversation-history { max-height: 250px; overflow-y: auto; display: grid; gap: 7px; }
 .ops-conversation-history p { display: grid; gap: 3px; margin: 0; padding: 9px; border: 1px solid var(--line); border-radius: 8px; overflow-wrap: anywhere; }
 .ops-conversation-history time { color: var(--muted); font-size: 11px; }

@@ -1,4 +1,5 @@
-import React,{useEffect,useRef,useState} from 'react';
+import React,{useCallback,useEffect,useRef,useState} from 'react';
+import toast from 'react-hot-toast';
 
 // Refresh only while this conversation is visible. One history call and one
 // thread call per interval replace a listener per recipient or message.
@@ -6,7 +7,25 @@ export default function DriverConversation({service,driverId,driverName,photo,me
   const [conversation,setConversation]=useState(null),[messages,setMessages]=useState([]);
   const [draft,setDraft]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
   const [minimized,setMinimized]=useState(false);
-  const key=useRef(null);
+  const [notice,setNotice]=useState('');
+  const key=useRef(null),historyRef=useRef(null),seenRef=useRef(new Set()),primedRef=useRef(false),scrollRef=useRef(false);
+  useEffect(()=>{if(!scrollRef.current||minimized)return;
+    scrollRef.current=false;
+    const frame=requestAnimationFrame(()=>{const element=historyRef.current;if(element)element.scrollTop=element.scrollHeight;});
+    return()=>cancelAnimationFrame(frame);
+  },[messages,conversation,minimized]);
+  useEffect(()=>{if(!notice)return;const timer=setTimeout(()=>setNotice(''),10000);return()=>clearTimeout(timer);},[notice]);
+  const alertForReply=useCallback(()=>{
+    setNotice(`New message from ${driverName||'driver'}`);
+    toast(`New message from ${driverName||'driver'}`,{icon:'💬',duration:6000});
+    try{const AudioContext=window.AudioContext||window.webkitAudioContext;
+      if(AudioContext){const context=new AudioContext();const oscillator=context.createOscillator(),gain=context.createGain();
+        oscillator.type='sine';oscillator.frequency.value=660;gain.gain.setValueAtTime(0.08,context.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001,context.currentTime+0.18);
+        oscillator.connect(gain);gain.connect(context.destination);oscillator.start();oscillator.stop(context.currentTime+0.18);
+        oscillator.onended=()=>context.close();context.resume().catch(()=>context.close());}
+    }catch(e){/* Browser audio may require a user gesture; the visual alert remains available. */}
+  },[driverName]);
   useEffect(()=>{
     if(!driverId)return;
     let active=true,working=false;
@@ -16,15 +35,19 @@ export default function DriverConversation({service,driverId,driverName,photo,me
         if(!active)return;
         setConversation(match||null);
         if(match){const replies=await service.communication({op:'thread',messageId:match.id,driverId});
-          if(active)setMessages(replies);}
-        else setMessages([]);
+          if(active){const incoming=replies.filter(reply=>reply.from===driverId&&!seenRef.current.has(reply.id));
+            replies.forEach(reply=>seenRef.current.add(reply.id));
+            if(primedRef.current&&incoming.length)alertForReply();
+            if(!primedRef.current||incoming.length)scrollRef.current=true;
+            primedRef.current=true;setMessages(replies);}}
+        else {primedRef.current=true;setMessages([]);}
         if(active)setError('');
       }catch(e){if(active)setError(e.message||'Messages are unavailable.');}
       finally{working=false;}}
     refresh();const timer=setInterval(refresh,10000);
     const visible=()=>{if(!document.hidden)refresh();};document.addEventListener('visibilitychange',visible);
     return()=>{active=false;clearInterval(timer);document.removeEventListener('visibilitychange',visible);};
-  },[service,driverId,messageId]);
+  },[service,driverId,messageId,alertForReply]);
   async function send(){if(!draft.trim()||busy)return;
     setBusy(true);setError('');const sendKey=key.current||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
     key.current=sendKey;
@@ -39,7 +62,8 @@ export default function DriverConversation({service,driverId,driverName,photo,me
     <header className="ops-conversation-header"><div className="ops-live-person">
       {photo?<img alt="" src={photo}/>:<span className="ops-live-avatar">{(driverName||'D').slice(0,1)}</span>}
       <strong>{driverName||'Driver'}</strong></div><button type="button" onClick={()=>setMinimized(v=>!v)}>{minimized?'Expand':'Minimize'}</button></header>
-    {!minimized&&<><div className="ops-conversation-history" role="log" aria-live="polite">
+    {notice&&<button type="button" className="ops-conversation-notice" role="status" onClick={()=>{setMinimized(false);scrollRef.current=true;setNotice('');}}>{notice} · View latest</button>}
+    {!minimized&&<><div ref={historyRef} className="ops-conversation-history" role="log" aria-live="polite">
       {conversation?<><p><strong>AnyRyde Operations</strong><time>{conversation.createdAt?new Date(conversation.createdAt).toLocaleString():''}</time><span>{conversation.body}</span></p>
         {messages.map(message=><p key={message.id}><strong>{message.from==='AnyRyde Operations'?'AnyRyde Operations':driverName||'Driver'}</strong>
           <time>{message.createdAt?new Date(message.createdAt).toLocaleString():''}</time><span>{message.body}</span></p>)}</>
