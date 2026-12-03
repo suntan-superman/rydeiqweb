@@ -10,6 +10,7 @@ export default function Communications({service,initialDriverId}) {
   const [busy,setBusy]=useState(false);
   const [selected,setSelected]=useState(null);
   const [replies,setReplies]=useState([]);
+  const [threadDraft,setThreadDraft]=useState('');
   useEffect(()=>{let active=true;
     service.communication({op:'history'}).then(rows=>active&&setHistory(rows)).catch(e=>active&&setError(e.message));
     return ()=>{active=false;};
@@ -29,6 +30,10 @@ export default function Communications({service,initialDriverId}) {
   async function openThread(messageId,driverId){setSelected({messageId,driverId});setReplies([]);
     try{setReplies(await service.communication({op:'thread',messageId,driverId}));}
     catch(e){setError(e.message);}}
+  async function sendThreadReply(){if(!selected||!threadDraft.trim()||busy)return;
+    setBusy(true);setError('');try{await service.communication({op:'adminReply',...selected,body:threadDraft.trim()});
+      setThreadDraft('');setReplies(await service.communication({op:'thread',...selected}));}
+    catch(e){setError(e.message);}finally{setBusy(false);}}
   return <section className="ops-communications">
     <p>Messages are delivered in the app and by push notification. SMS is temporarily unavailable.</p>
     <div className="ops-expense-form">
@@ -51,8 +56,11 @@ export default function Communications({service,initialDriverId}) {
       <span>{row.recipientCount} recipient{row.recipientCount===1?'':'s'} · {row.status} · {row.createdAt?new Date(row.createdAt).toLocaleString():'Queued'}</span>
       {(row.recipientIds||[]).map(uid=><button key={uid} onClick={()=>openThread(row.id,uid)}>Replies from {uid}</button>)}
     </div>)}
-    {selected && <div className="ops-financial-metric"><strong>Replies</strong>
-      {replies.length?replies.map(reply=><p key={reply.id}>{reply.body}</p>):<p>No replies recorded.</p>}
-      <button onClick={()=>{setKind('individual');setValue(selected.driverId);setPreview(null);}}>Message this driver</button></div>}
+    {selected && <div className="ops-financial-metric"><strong>Conversation with driver {selected.driverId}</strong>
+      <p><strong>AnyRyde Operations:</strong> {history.find(row=>row.id===selected.messageId)?.body}</p>
+      {replies.length?replies.map(reply=><p key={reply.id}><strong>{reply.from==='AnyRyde Operations'?'AnyRyde Operations':'Driver'}:</strong> {reply.body}
+        <small> {reply.createdAt?new Date(reply.createdAt).toLocaleString():''}</small></p>):<p>No replies recorded.</p>}
+      <label>Reply in this conversation<textarea maxLength={320} rows={2} value={threadDraft} onChange={e=>setThreadDraft(e.target.value)} /></label>
+      <button disabled={busy||!threadDraft.trim()} onClick={sendThreadReply}>Send reply</button></div>}
   </section>;
 }
