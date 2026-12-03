@@ -11,6 +11,7 @@ export default function Communications({service,initialDriverId}) {
   const [selected,setSelected]=useState(null);
   const [replies,setReplies]=useState([]);
   const [threadDraft,setThreadDraft]=useState('');
+  const [replyKey,setReplyKey]=useState('');
   useEffect(()=>{let active=true;
     service.communication({op:'history'}).then(rows=>active&&setHistory(rows)).catch(e=>active&&setError(e.message));
     return ()=>{active=false;};
@@ -31,8 +32,9 @@ export default function Communications({service,initialDriverId}) {
     try{setReplies(await service.communication({op:'thread',messageId,driverId}));}
     catch(e){setError(e.message);}}
   async function sendThreadReply(){if(!selected||!threadDraft.trim()||busy)return;
-    setBusy(true);setError('');try{await service.communication({op:'adminReply',...selected,body:threadDraft.trim()});
-      setThreadDraft('');setReplies(await service.communication({op:'thread',...selected}));}
+    const key=replyKey||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+    setReplyKey(key);setBusy(true);setError('');try{await service.communication({op:'adminReply',...selected,body:threadDraft.trim(),key});
+      setThreadDraft('');setReplyKey('');setReplies(await service.communication({op:'thread',...selected}));}
     catch(e){setError(e.message);}finally{setBusy(false);}}
   return <section className="ops-communications">
     <p>Messages are delivered in the app and by push notification. SMS is temporarily unavailable.</p>
@@ -60,7 +62,7 @@ export default function Communications({service,initialDriverId}) {
       <p><strong>AnyRyde Operations:</strong> {history.find(row=>row.id===selected.messageId)?.body}</p>
       {replies.length?replies.map(reply=><p key={reply.id}><strong>{reply.from==='AnyRyde Operations'?'AnyRyde Operations':'Driver'}:</strong> {reply.body}
         <small> {reply.createdAt?new Date(reply.createdAt).toLocaleString():''}</small></p>):<p>No replies recorded.</p>}
-      <label>Reply in this conversation<textarea maxLength={320} rows={2} value={threadDraft} onChange={e=>setThreadDraft(e.target.value)} /></label>
+      <label>Reply in this conversation<textarea maxLength={320} rows={2} value={threadDraft} onChange={e=>{setThreadDraft(e.target.value);setReplyKey('');}} /></label>
       <button disabled={busy||!threadDraft.trim()} onClick={sendThreadReply}>Send reply</button></div>}
   </section>;
 }
