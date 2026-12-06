@@ -4,6 +4,7 @@ import { ReviewQueue } from './MyAccount';
 import SimulationPricing,{SettlementDetail} from './SimulationPricing';
 import LiveOperations from './LiveOperations';
 import PickupPolicySettings from './PickupPolicySettings';
+import ReservationPolicySettings from './ReservationPolicySettings';
 import Financials from './Financials';
 import Communications from './Communications';
 import React, { useEffect, useState } from "react";
@@ -19,6 +20,7 @@ const sections = [
   "Riders",
   "Vehicles",
   "Rides",
+  "Reservations",
   "Reliability",
   "Pricing",
   "Financials",
@@ -109,6 +111,7 @@ const columns = {
     "verification",
   ],
   Rides: ["date", "bookingAccount", "actualPassenger", "driver", "name", "status", "fare", "payment"],
+  Reservations: ["scheduledPickup", "bookingAccount", "actualPassenger", "driver", "name", "status", "fare", "payment"],
   Reliability: [
     "name",
     "awarded",
@@ -131,6 +134,9 @@ const title = (k) =>
     .replace(/^./, (x) => x.toUpperCase());
 const display = (v, k) => {
   if (v === null || v === undefined || v === "") return "Not recorded";
+  if (k === 'scheduledPickup') return new Intl.DateTimeFormat('en-US', {
+    timeZone:'America/Los_Angeles',dateStyle:'medium',timeStyle:'short',
+  }).format(new Date(v)) + ' Pacific';
   if (typeof v === "boolean") return v ? "Yes" : "No";
   if (Array.isArray(v))
     return v.map((x) => display(x)).join(" · ") || "None recorded";
@@ -215,6 +221,12 @@ const blank = {
   page: 0,
   id: null,
 };
+const reservationDate = value => value ? new Intl.DateTimeFormat('en-CA', {
+  timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit',
+}).format(new Date(value)) : '';
+const reservationTime = value => value ? new Intl.DateTimeFormat('en-US', {
+  timeZone:'America/Los_Angeles',dateStyle:'medium',timeStyle:'short',
+}).format(new Date(value)) + ' Pacific' : 'Not recorded';
 function Fields({ record, keys }) {
   const entries = keys.filter(
     (k) =>
@@ -281,7 +293,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
     T("");
   });
   const set = (patch) => V((v) => ({ ...v, page: 0, ...patch }));
-  const records = data?.[section] || [],
+  const records = section === 'Reservations' ? (data?.Rides || []).filter(ride => ride.scheduledPickupAtMs) : data?.[section] || [],
     fields = columns[section] || [];
   const record = records.find((r) => r.id === id);
   useEffect(() => {
@@ -296,7 +308,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
   useEffect(() => {
     let active = true;
     setEvents([]);
-    if (section === "Rides" && record) {
+    if (["Rides","Reservations"].includes(section) && record) {
       const [source, rideId] = record.id.split("/");
       service
         .call({ op: "operationsRideHistory", id: rideId, source })
@@ -326,8 +338,8 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
           .toLowerCase()
           .includes(search.toLowerCase()),
       ) &&
-      (!from || r.date?.slice(0, 10) >= from) &&
-      (!to || r.date?.slice(0, 10) <= to) &&
+      (!from || (section==='Reservations'?reservationDate(r.scheduledPickup):r.date?.slice(0,10)) >= from) &&
+      (!to || (section==='Reservations'?reservationDate(r.scheduledPickup):r.date?.slice(0,10)) <= to) &&
       (!rider || r.rider === rider) &&
       (!driver || r.driver === driver),
   );
@@ -445,7 +457,12 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
         {section === "Drivers" && driverTab === "Rides and earnings" && <SettlementDetail driver service={service} id={record.id}/>}
         {section === "Drivers" && driverTab === "Documents" && vehicleOptions && <section className="ops-credential-panel"><h3>Current credential status</h3><div className="ops-credential-table"><div className="ops-credential-row"><strong>Driver license</strong><span>{title(vehicleOptions.license.status)}</span><span>{vehicleOptions.license.expires || "Expiration not recorded"}</span><button onClick={() => go("Applications", "all", app?.id)}>Manage</button></div>{vehicleOptions.vehicles.map(car => car.credentials.map(c => <div className="ops-credential-row" key={car.id + c.type}><strong>{car.label} · {title(c.type)}</strong><span>{title(c.status)}</span><span>{c.expires || "Expiration not recorded"}</span><button onClick={() => go("Reviews", "all")}>Review submissions</button></div>))}</div></section>}
         {section === "Drivers" && driverTab === "Reviews" && <section className="ops-review-panel"><h3>Vehicle and document submissions</h3>{vehicleOptions?.reviews?.length ? vehicleOptions.reviews.map(item => <div className="ops-item" key={item.id}><span>{title(item.kind)} · {title(item.type || "Vehicle")} {vehicleOptions.vehicles.find(v => v.id === item.vehicle)?.label || ""} · {title(item.status)} · {item.submittedAt ? display(item.submittedAt) : "Date not recorded"}</span>{item.hasFile && <button disabled={busy} onClick={() => previewReview(item.id)}>View</button>}<button onClick={() => go("Reviews", "all", item.id)}>Open review</button></div>) : <p>No submissions recorded.</p>}</section>}
-        {section==="Rides" && record.id.startsWith("simulation/") && <SettlementDetail service={service} id={record.id.slice(11)}/>}
+        {["Rides","Reservations"].includes(section) && record.id.startsWith("simulation/") && <SettlementDetail service={service} id={record.id.slice(11)}/>}
+        {section==='Reservations' && <section className="ops-reservation-detail"><h3>Reservation</h3>
+          <p>Pickup: {reservationTime(record.scheduledPickup)} · {title(record.status)}</p>
+          <p>Passenger: {record.actualPassenger} · Driver: {record.driver}</p>
+          <p>Agreed fare: {record.fare || 'Awaiting offers'} · Payment: {record.payment}</p>
+        </section>}
         {section === "Drivers" && ["Vehicles", "Settings"].includes(driverTab) && (
           <section className="ops-vehicle-panel">
               <h3>{driverTab === "Settings" ? "Switch current vehicle for testing" : "Managed vehicles"}</h3>
@@ -563,7 +580,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
             )}
           </>
         )}
-        {section === "Rides" && (
+        {["Rides","Reservations"].includes(section) && (
           <>
             <h3>Recorded events</h3>
             {events.length ? (
@@ -748,7 +765,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
           </>
         )}
         {notice && <p role="status">{notice}</p>}
-        <small>Record reference · {record.reference || record.id}</small>
+        {section !== 'Reservations' && <small>Record reference · {record.reference || record.id}</small>}
       </article>
     );
   }
@@ -799,7 +816,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
           {section === 'Financials' && <Financials service={service} />}
           {section === 'Communications' && <Communications service={service} initialDriverId={id} />}
           {section !== 'Live Operations' && !data && !error && <p role="status">Loading operations…</p>}
-          {data && section === 'Settings' && !id && <PickupPolicySettings service={service} />}
+          {data && section === 'Settings' && !id && <><PickupPolicySettings service={service} /><ReservationPolicySettings service={service} /></>}
           {data &&
             (record ? (
               details()
@@ -902,7 +919,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
                         ))}
                     </select>
                   </label>
-                  {section === "Rides" && (
+                  {["Rides","Reservations"].includes(section) && (
                     <>
                       {["from", "to"].map((k) => (
                         <label key={k}>
