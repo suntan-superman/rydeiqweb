@@ -111,7 +111,7 @@ const columns = {
     "verification",
   ],
   Rides: ["date", "bookingAccount", "actualPassenger", "driver", "name", "status", "fare", "payment"],
-  Reservations: ["scheduledPickup", "bookingAccount", "actualPassenger", "driver", "name", "status", "fare", "payment"],
+  Reservations: ["scheduledPickup", "bookingAccount", "driver", "reservationReadiness", "driverReconfirmation", "paymentReadiness", "status", "fare"],
   Reliability: [
     "name",
     "awarded",
@@ -261,6 +261,8 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
   const [vehicleOptions, setVehicleOptions] = useState(null);
   const [vehicleChoice, setVehicleChoice] = useState("");
   const [vehicleReason, setVehicleReason] = useState("");
+  const [replacementReason,setReplacementReason]=useState('');
+  const [readinessFilter,setReadinessFilter]=useState('all');
   const [driverTab, setDriverTab] = useState("Overview");
   const [preview, setPreview] = useState(null);
   const needsOperations = !['Live Operations','Financials','Communications'].includes(view.section);
@@ -340,6 +342,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
       ) &&
       (!from || (section==='Reservations'?reservationDate(r.scheduledPickup):r.date?.slice(0,10)) >= from) &&
       (!to || (section==='Reservations'?reservationDate(r.scheduledPickup):r.date?.slice(0,10)) <= to) &&
+      (section!=='Reservations'||readinessFilter==='all'||r.reservationReadiness===readinessFilter) &&
       (!rider || r.rider === rider) &&
       (!driver || r.driver === driver),
   );
@@ -462,6 +465,15 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
           <p>Pickup: {reservationTime(record.scheduledPickup)} · {title(record.status)}</p>
           <p>Passenger: {record.actualPassenger} · Driver: {record.driver}</p>
           <p>Agreed fare: {record.fare || 'Awaiting offers'} · Payment: {record.payment}</p>
+          <p>Readiness: {title(record.reservationReadiness || 'unknown')} · Driver reconfirmation: {title(record.driverReconfirmation || 'unknown')} · Payment: {title(record.paymentReadiness || 'unknown')}</p>
+          {record.reservationReasons?.map(reason=><p key={reason} role="status">{reason}</p>)}
+          {record.reservationUnavailable?.map(reason=><p key={reason} className="ops-muted">{reason}</p>)}
+          {record.status==='confirmed' && record.id.startsWith('simulation/') && <div>
+            <label>Replacement coordination reason<input value={replacementReason} onChange={e=>setReplacementReason(e.target.value)} placeholder="Why is a replacement needed?"/></label>
+            <button disabled={busy||replacementReason.trim().length<5} onClick={()=>action({op:'operationsStartReplacement',
+              rideId:record.id.slice(11),reason:replacementReason.trim()},'Replacement invitations requested. Refresh to see offers.')}>Request replacement offers</button>
+            <p className="ops-muted">The passenger selects and approves any replacement offer. The current assignment and agreed fare remain until then.</p>
+          </div>}
         </section>}
         {section === "Drivers" && ["Vehicles", "Settings"].includes(driverTab) && (
           <section className="ops-vehicle-panel">
@@ -921,6 +933,11 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
                   </label>
                   {["Rides","Reservations"].includes(section) && (
                     <>
+                      {section==='Reservations'&&<label>Readiness<select value={readinessFilter}
+                        onChange={e=>setReadinessFilter(e.target.value)}>
+                        <option value="all">All reservations</option>
+                        {['ready','attention_required','at_risk','replacement_required','closed'].map(value=><option key={value} value={value}>{title(value)}</option>)}
+                      </select></label>}
                       {["from", "to"].map((k) => (
                         <label key={k}>
                           {title(k)}

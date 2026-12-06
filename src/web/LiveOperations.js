@@ -61,6 +61,8 @@ export default function LiveOperations({ service, navigate }) {
   const [mapError, setMapError] = useState(''), [dataError, setDataError] = useState(''), [search, setSearch] = useState(''), [filter, setFilter] = useState('all');
   const [expanded, setExpanded] = useState(false), [now, setNow] = useState(Date.now());
   const [mapReady, setMapReady] = useState(false);
+  const [reservationAlerts,setReservationAlerts]=useState([]),[selectedReservation,setSelectedReservation]=useState(null);
+  const [replacementReason,setReplacementReason]=useState(''),[replacementStatus,setReplacementStatus]=useState('');
   const [overlay,setOverlay]=useState(''),[driverTab,setDriverTab]=useState('Overview');
   const [vehicleOptions,setVehicleOptions]=useState(null),[overlayError,setOverlayError]=useState('');
   const [theme, setTheme] = useState(document.documentElement.dataset.theme || 'light');
@@ -94,6 +96,14 @@ export default function LiveOperations({ service, navigate }) {
     const timer = setInterval(() => setNow(Date.now()), 15000);
     return () => { stop(); clearInterval(timer); };
   }, [service]);
+  useEffect(()=>{
+    let active=true;
+    const refresh=()=>service.call({op:'operationsReservationAlerts'})
+      .then(value=>{if(active)setReservationAlerts(value);})
+      .catch(error=>{if(active)setDataError(error.message);});
+    refresh();const timer=setInterval(refresh,60000);
+    return()=>{active=false;clearInterval(timer);};
+  },[service]);
   useEffect(() => {
     if (!selected) { setDetails(null); return; }
     setOverlay('');setDriverTab('Overview');setVehicleOptions(null);
@@ -159,6 +169,29 @@ export default function LiveOperations({ service, navigate }) {
   return <div className={`ops-live ${expanded ? 'ops-live-expanded' : ''}`} ref={panel}>
     <div className="ops-live-toolbar"><div><h2>Live Operations</h2><p>Driver positions update while their app is open and online.</p></div><button onClick={toggleFull}>{expanded ? 'Exit full screen' : 'Full screen'}</button></div>
     <div className="ops-live-stats">{Object.entries(counts).map(([name, value]) => <div key={name}><strong>{value}</strong><span>{name === 'online' ? 'Online reporting' : name === 'active' ? 'On a ride' : name === 'stale' ? 'Stale location' : 'Available'}</span></div>)}</div>
+    {reservationAlerts.some(item=>item.status!=='ready')&&<div className="ops-item" role="status">
+      <strong>Upcoming reservations needing attention</strong>
+      {reservationAlerts.filter(item=>item.status!=='ready').map(item=><button key={item.id}
+        onClick={()=>setSelectedReservation(item)}>{item.rider} · {new Date(item.pickupAtMs).toLocaleString()} · {item.reasons.join(' ')||item.status.replaceAll('_',' ')}</button>)}
+    </div>}
+    {selectedReservation&&<div className="ops-item"><button onClick={()=>setSelectedReservation(null)}>Close reservation</button>
+      <h3>{selectedReservation.rider} · {new Date(selectedReservation.pickupAtMs).toLocaleString()}</h3>
+      <p>{selectedReservation.pickup} → {selectedReservation.destination}</p>
+      <p>Driver: {selectedReservation.driver} · Payment: {selectedReservation.paymentReadiness.replaceAll('_',' ')} · Reconfirmation: {selectedReservation.driverReconfirmation.replaceAll('_',' ')}</p>
+      {selectedReservation.reasons.map(reason=><p key={reason}>{reason}</p>)}
+      {selectedReservation.unavailable?.map(reason=><p key={reason}>{reason}</p>)}
+      <button onClick={()=>{setSelected(selectedReservation.driverId);setSelectedReservation(null);}}>Driver info and messaging</button>
+      <label>Replacement reason<input value={replacementReason} onChange={event=>setReplacementReason(event.target.value)}
+        placeholder="Why is another driver needed?"/></label>
+      <button disabled={replacementReason.trim().length<5} onClick={async()=>{
+        try { const result=await service.call({op:'operationsStartReplacement',rideId:selectedReservation.id,
+          reason:replacementReason.trim()});
+          setReplacementStatus(result.count?`${result.count} eligible replacement drivers invited.`:
+            'No eligible replacement driver was found. Contact the passenger or cancel the reservation.');
+        } catch(error){setReplacementStatus(error.message);}
+      }}>Request replacement offers</button>
+      {replacementStatus&&<p role="status">{replacementStatus}</p>}
+    </div>}
     <div className="ops-live-controls"><input aria-label="Search drivers" placeholder="Search driver or vehicle" value={search} onChange={event => setSearch(event.target.value)} />
       <select aria-label="Driver status" value={filter} onChange={event => setFilter(event.target.value)}><option value="all">All online</option><option value="available">Available</option><option value="active">On a ride</option><option value="stale">Stale location</option></select>
       <button onClick={fit}>Fit drivers</button><button onClick={() => { map.current?.setCenter(BAKERSFIELD); map.current?.setZoom(11); }}>Bakersfield</button></div>

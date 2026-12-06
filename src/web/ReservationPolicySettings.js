@@ -18,6 +18,12 @@ export default function ReservationPolicySettings({ service }) {
         minimumNoticeMinutes: Number(policy.minimumNoticeMinutes),
         bookingHorizonDays: Number(policy.bookingHorizonDays),
         bufferMinutes: Number(policy.bufferMinutes),
+        advanceReminderMinutes: Number(policy.advanceReminderMinutes),
+        reconfirmLeadMinutes: Number(policy.reconfirmLeadMinutes),
+        reconfirmResponseMinutes: Number(policy.reconfirmResponseMinutes),
+        departureBufferMinutes: Number(policy.departureBufferMinutes),
+        pickupArrivalBufferMinutes: Number(policy.pickupArrivalBufferMinutes),
+        escalationLeadMinutes: Number(policy.escalationLeadMinutes),
       } }));
       setMessage('Reservation settings saved.');
     } catch (error) { setMessage(error.message); }
@@ -31,6 +37,12 @@ export default function ReservationPolicySettings({ service }) {
         value={policy.bookingHorizonDays} onChange={event => setPolicy({ ...policy, bookingHorizonDays: event.target.value })} /></label>
       <label>Driver schedule buffer (minutes)<input type="number" min="0" max="240" required
         value={policy.bufferMinutes} onChange={event => setPolicy({ ...policy, bufferMinutes: event.target.value })} /></label>
+      {[
+        ['advanceReminderMinutes','Advance reminder'], ['reconfirmLeadMinutes','Driver reconfirmation before pickup'],
+        ['reconfirmResponseMinutes','Reconfirmation response window'], ['departureBufferMinutes','Departure travel buffer'],
+        ['pickupArrivalBufferMinutes','Pickup arrival buffer'], ['escalationLeadMinutes','Administration escalation before pickup'],
+      ].map(([name,label])=><label key={name}>{label} (minutes)<input type="number" min="0" max="10080" required
+        value={policy[name]} onChange={event=>setPolicy({...policy,[name]:event.target.value})}/></label>)}
       <button disabled={busy}>Save reservation settings</button>
     </form>}
     {message && <p role="status">{message}</p>}
