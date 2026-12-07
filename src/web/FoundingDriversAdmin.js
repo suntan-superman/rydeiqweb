@@ -1,7 +1,7 @@
 import React,{useCallback,useEffect,useMemo,useState} from 'react';
 const statuses=['New','Contacted','Testing candidate','Transportation partner prospect','Archived','Unsubscribed'];
 const columns=['name','email','city','state','experience','phone','years','commercialProvider','businessOwner','businessName','businessType','testingInterest','status','createdAt','consentAt','source','utmSource','utmMedium','utmCampaign','utmContent','notes'];
-const csvCell=x=>'"'+String(x??'').replaceAll('"','""')+'"';
+const csvCell=x=>{const value=String(x??'');return '"'+(/^[\s]*[=+\-@]/.test(value)?"'":'')+value.replaceAll('"','""')+'"'};
 export default function FoundingDriversAdmin({service}){
   const [records,R]=useState([]),[error,E]=useState(''),[loading,L]=useState(true),[query,Q]=useState(''),[status,F]=useState('all'),[selected,S]=useState(null),[notes,N]=useState(''),[choice,C]=useState('New'),[busy,B]=useState(false),[truncated,T]=useState(false);
   const load=useCallback(()=>{L(true);service.call({op:'foundingDrivers',action:'list'}).then(v=>{R(v.records||[]);T(!!v.truncated);E('')}).catch(e=>E(e.message)).finally(()=>L(false))},[service]);

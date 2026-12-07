@@ -22,7 +22,7 @@ export function FoundingDrivers(){
         frustration:data.get('frustration'),testingInterest:data.get('testingInterest')==='on',consent:data.get('consent')==='on',website:data.get('website'),
         source:param(search,'source')||'founding-drivers',utmSource:param(search,'utm_source'),utmMedium:param(search,'utm_medium'),utmCampaign:param(search,'utm_campaign'),utmContent:param(search,'utm_content'),landingPage:window.location.pathname});
       Q(!!result.alreadyRegistered);D(true);
-      if(!result.alreadyRegistered && typeof window.gtag==='function')window.gtag('event','founding_driver_interest',{campaign:param(search,'utm_campaign')||undefined});
+      if(!result.alreadyRegistered && typeof window.gtag==='function')window.gtag('event','founding_driver_interest');
     }catch(err){E(err.code==='functions/resource-exhausted'?'Please try again tomorrow.':err.message||'Registration could not be saved. Please try again.');}
     finally{B(false);}
   }
