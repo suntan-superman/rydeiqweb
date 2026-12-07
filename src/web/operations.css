@@ -341,3 +341,14 @@
 .ops-table-wrap { overflow-x:auto; }
 .ops-table-wrap table { width:100%; border-collapse:collapse; }
 .ops-table-wrap th,.ops-table-wrap td { padding:10px; border-bottom:1px solid var(--line,#c4d1c9); text-align:left; }
+.ops-marketplace-filters { display:flex; align-items:end; gap:10px; flex-wrap:wrap; margin:12px 0 20px; }
+.ops-marketplace-filters label { display:grid; gap:4px; font-size:13px; }
+.ops-marketplace-filters select,.ops-marketplace-filters input { min-height:36px; }
+.ops-marketplace .ops-item { margin:12px 0; }
+.ops-marketplace .ops-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:10px; }
+.ops-marketplace-metric { border:1px solid var(--line,#c4d1c9); border-radius:9px; padding:10px; display:grid; gap:4px; }
+.ops-marketplace-metric strong { font-size:20px; }
+.ops-marketplace-breakdowns { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; }
+.ops-marketplace-breakdowns ul { padding-left:20px; margin:6px 0; }
+.ops-marketplace-trend>div { display:grid; grid-template-columns:110px 1fr 35px; align-items:center; gap:8px; margin:4px 0; }
+.ops-marketplace-trend meter { width:100%; }

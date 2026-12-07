@@ -6,6 +6,7 @@ import LiveOperations from './LiveOperations';
 import PickupPolicySettings from './PickupPolicySettings';
 import ReservationPolicySettings from './ReservationPolicySettings';
 import Financials from './Financials';
+import MarketplacePerformance from './MarketplacePerformance';
 import Communications from './Communications';
 import React, { useEffect, useState } from "react";
 import { signOut } from "firebase/auth";
@@ -14,6 +15,7 @@ import "./operations.css";
 const sections = [
   "Live Operations",
   "Overview",
+  "Marketplace Performance",
   "Applications",
   "Reviews",
   "Drivers",
@@ -268,7 +270,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
   const [readinessFilter,setReadinessFilter]=useState('all');
   const [driverTab, setDriverTab] = useState("Overview");
   const [preview, setPreview] = useState(null);
-  const needsOperations = !['Live Operations','Financials','Communications'].includes(view.section);
+  const needsOperations = !['Live Operations','Financials','Communications','Marketplace Performance'].includes(view.section);
   useEffect(() => {
     if (!needsOperations) return;
     let active = true;
@@ -832,10 +834,11 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
           {error && <p role="alert">{error}</p>}
           {section === 'Live Operations' && <LiveOperations service={service} navigate={(area, recordId) => go(area, 'all', recordId || null)} />}
           {section === 'Financials' && <Financials service={service} />}
+          {section === 'Marketplace Performance' && <MarketplacePerformance service={service} navigate={(area,recordId)=>go(area,'all',recordId||null)} />}
           {section === 'Communications' && <Communications service={service} initialDriverId={id} />}
-          {section !== 'Live Operations' && !data && !error && <p role="status">Loading operations…</p>}
-          {data && section === 'Settings' && !id && <><PickupPolicySettings service={service} /><ReservationPolicySettings service={service} /></>}
-          {data &&
+          {needsOperations && !data && !error && <p role="status">Loading operations…</p>}
+          {data && needsOperations && section === 'Settings' && !id && <><PickupPolicySettings service={service} /><ReservationPolicySettings service={service} /></>}
+          {data && needsOperations &&
             (record ? (
               details()
             ) : section === "Overview" ? (

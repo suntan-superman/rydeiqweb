@@ -646,6 +646,8 @@ async function handle(input, context, workspace) {
       ? fixtureRole === "admin"
       : await isAccountAdmin(context.auth);
   if (!authorized) fail("permission-denied", "Administrator access required.");
+  if (input.op === 'marketplacePerformance')
+    return require('./marketplaceAnalytics').handle(input, workspace);
   if (input.op === 'operationsStartReplacement') {
     if (typeof input.rideId !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/.test(input.rideId) ||
         typeof input.reason !== 'string' || input.reason.trim().length < 5 || input.reason.length > 300)
