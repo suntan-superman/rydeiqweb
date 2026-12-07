@@ -1,6 +1,7 @@
 import ProfilePicture from './ProfilePicture';
 import AccountIcon from './AccountIcon';
 import AccountOverview from './AccountOverview';
+import PhoneInput from './PhoneInput';
 import MyPassengers from './MyPassengers';
 import { useConfirmAction } from './ConfirmAction';
 import {useDirty,useLeave} from './UnsavedChanges';
@@ -122,10 +123,11 @@ function Fields({ values, set }) {
   return Object.entries(values).map(([k, v]) => (
     <label key={k}>
       {labels[k] || k}
-      <input
+      {k === 'contact' ? <PhoneInput value={v ?? ''}
+        onChange={(formatted) => set({ ...values, [k]: formatted })} /> : <input
         value={v ?? ""}
         onChange={(e) => set({ ...values, [k]: e.target.value })}
-      />
+      />}
     </label>
   ));
 }

@@ -9,6 +9,7 @@ import {
 import MyAccount from './MyAccount';
 import { Navigate } from 'react-router-dom';
 import Admin from './WorkspaceAdmin';
+import PhoneInput from './PhoneInput';
 
 const steps = {
   driver: [
@@ -297,6 +298,9 @@ function Wizard({ service, user, role }) {
               </option>
             ))}
           </select>
+        ) : k === 'phone' ? (
+          <PhoneInput required={required(k)} value={fields[k] || ''}
+            onChange={(formatted) => change(k, formatted)} />
         ) : (
           <input
             type={type}
