@@ -486,7 +486,11 @@ async function operationsData(db, simulation, scoped) {
           ? (d.paymentMethod === 'stripe-test' ? friendly(d.paymentState || 'Stripe test pending') : 'Simulated')
           : friendly(d.paymentState || d.paymentStatus) || "Not recorded",
         bids,
+        proposedFare: Number.isSafeInteger(d.proposedFareCents) ? money(d.proposedFareCents) : null,
         winningBid: money(d.acceptedBid?.quote?.totalCents),
+        fareDifference: Number.isSafeInteger(d.proposedFareCents) && Number.isSafeInteger(d.acceptedBid?.quote?.totalCents)
+          ? (d.acceptedBid.quote.totalCents < d.proposedFareCents ? '-' : '+') +
+            money(Math.abs(d.acceptedBid.quote.totalCents - d.proposedFareCents)) : null,
         winningBidSource: d.acceptedBid?.source === 'automatic' ? 'automatic' : 'manual',
         cancelReason: d.cancellationReason,
         cancelledBy: d.cancelledBy,
