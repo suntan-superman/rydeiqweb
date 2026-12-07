@@ -39,7 +39,7 @@ async function submit(data, context) {
       frustration:clean(data.frustration,1000),testingInterest:data.testingInterest===true,
       consent:{acceptedAt:now,version:'founding-driver-2026-12-07'},
       attribution:{source:clean(data.source,80)||'website',utmSource:clean(data.utmSource,80),utmMedium:clean(data.utmMedium,80),utmCampaign:clean(data.utmCampaign,80),utmContent:clean(data.utmContent,80),landingPage:clean(data.landingPage,200)},
-      status:'New',notes:'',createdAt:now,updatedAt:now});
+      status:'New',archived:false,isSynthetic:false,notes:'',createdAt:now,updatedAt:now});
     tx.set(limit,{count:(counter.get('count')||0)+1,day,updatedAt:now},{merge:true});
     return {received:true};
   });
@@ -53,11 +53,16 @@ async function manage(data, auth) {
       updatedAt:stamp(doc.get('updatedAt')),consent:{...doc.get('consent'),acceptedAt:stamp(doc.get('consent.acceptedAt'))}})),truncated:snap.size===1000};
   }
   if (data.action==='update') {
-    if (!/^[a-f0-9]{64}$/.test(data.id||'') || !statuses.includes(data.status) || typeof data.notes!=='string' || data.notes.length>3000)
+    if (!/^[a-f0-9]{64}$/.test(data.id||'') || (data.status!==undefined&&!statuses.includes(data.status)) || (data.notes!==undefined&&(typeof data.notes!=='string'||data.notes.length>3000)) || (data.archived!==undefined&&typeof data.archived!=='boolean') || (data.isSynthetic!==undefined&&typeof data.isSynthetic!=='boolean'))
       error('invalid-argument','Invalid registration update.');
     const ref=collection().doc(data.id), snap=await ref.get();
     if (!snap.exists) error('not-found','Registration not found.');
-    await ref.update({status:data.status,notes:data.notes.trim(),updatedAt:admin.firestore.FieldValue.serverTimestamp(),updatedBy:auth.uid});
+    const changes={updatedAt:admin.firestore.FieldValue.serverTimestamp(),updatedBy:auth.uid};
+    if(data.status!==undefined) changes.status=data.status;
+    if(data.notes!==undefined) changes.notes=data.notes.trim();
+    if(data.archived!==undefined) changes.archived=data.archived;
+    if(data.isSynthetic!==undefined) changes.isSynthetic=data.isSynthetic;
+    await ref.update(changes);
     return {saved:true};
   }
   error('invalid-argument','Unknown action.');
