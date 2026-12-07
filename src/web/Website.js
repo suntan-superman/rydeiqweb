@@ -14,6 +14,7 @@ import {
   useLocation,
 } from 'react-router-dom';
 import SeoMetadata from '../components/SeoMetadata';
+import {FoundingDrivers,OurStory} from './FoundingDrivers';
 import './website.css';
 const Account = lazy(() => import('./Workspace'));
 const Ride = process.env.REACT_APP_STANDARD_DEMO === '1' ? lazy(() => import('../standard/StandardRideScreen')) : Closed;
@@ -141,6 +142,7 @@ function Frame() {
                 {n}
               </NavLink>
             ))}
+            <NavLink to="/founding-drivers">Founding Drivers</NavLink>
              {session.user ? (
               <>
                 <Link className="account-identity" to="/account">My account · <strong>{session.user.email || session.user.displayName}</strong></Link>
@@ -159,6 +161,7 @@ function Frame() {
         <div>
           {[
             ...pages.slice(5).map(([p, n]) => [p, n]),
+            ['founding-drivers','Founding Drivers'],['our-story','Our Story'],
             ['terms', 'Terms'],
             ['privacy', 'Privacy'],
             ['cookies', 'Cookies'],
@@ -239,6 +242,7 @@ function Home() {
         <Art />
       </div>
       <Steps />
+      <section className="band"><h2>Help shape the first chapter.</h2><p>Drivers can join the free Founding Driver interest list during pre-launch testing.</p><Link to="/founding-drivers">Explore the Founding Driver Program →</Link></section>
       <section className="band">
         <h2>A fare you can review.</h2>
         <p>
@@ -319,6 +323,8 @@ function routes() {
     <>
       <Route element={<Frame />}>
         <Route index element={<Home />} />
+        <Route path="founding-drivers" element={<FoundingDrivers />} />
+        <Route path="our-story" element={<OurStory />} />
         {pages.map((item) => (
           <Route key={item[0]} path={item[0]} element={<Info item={item} />} />
         ))}

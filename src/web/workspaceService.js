@@ -37,12 +37,14 @@ export function workspace() {
       const call = httpsCallable(cfg.fn || getFunctions(app), 'webWorkspace');
       const communication = httpsCallable(cfg.fn || getFunctions(app), 'adminCommunications');
       const stripe = httpsCallable(cfg.fn || getFunctions(app), 'stripeTest');
+      const foundingInterest = httpsCallable(cfg.fn || getFunctions(app), 'foundingDriverInterest');
       return {
         auth: cfg.auth,
         local,
         call: async (data) => (await call(data)).data,
         communication: async data => (await communication(data)).data,
         stripe: async data => (await stripe(data)).data,
+        foundingInterest: async data => (await foundingInterest(data)).data,
         subscribePresence: (onData, onError) => onSnapshot(
           query(collection(getFirestore(app), 'opsDriverPresence'), where('online', '==', true), limit(200)),
           snapshot => onData(snapshot.docs.map(doc => ({ uid: doc.id, ...doc.data(),

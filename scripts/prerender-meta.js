@@ -28,6 +28,8 @@ function render(route, [title, description]) {
   html = setTag(html, /<meta\s+property="og:url"[^>]*>/, `<meta property="og:url" content="${canonical}" />`);
   html = setTag(html, /<meta\s+property="og:title"[^>]*>/, `<meta property="og:title" content="${esc(title)}" />`);
   html = setTag(html, /<meta\s+property="og:description"[^>]*>/, `<meta property="og:description" content="${esc(description)}" />`);
+  html = setTag(html, /<meta\s+property="og:image"[^>]*>/, `<meta property="og:image" content="${ORIGIN}/images/bakersfield-drive.jpg" />`);
+  html = setTag(html, /<meta\s+name="twitter:image"[^>]*>/, `<meta name="twitter:image" content="${ORIGIN}/images/bakersfield-drive.jpg" />`);
   return html;
 }
 

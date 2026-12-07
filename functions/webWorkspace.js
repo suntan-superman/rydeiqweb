@@ -129,6 +129,7 @@ async function handle(
 ) {
   const { op, role, fields = {}, step = 0, revision = 0, area, id, decision, reason } = input || {};
   if (!context.auth) fail('unauthenticated', 'Sign in first.');
+  if (op === 'foundingDrivers') return require('./foundingDrivers').manage(input,context.auth);
   const uid = context.auth.uid;
   if (['passengerList','passengerSave','passengerRemove','pickupPolicy'].includes(op))
     return require('./passengerManagement').handle(input, context.auth);

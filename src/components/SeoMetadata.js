@@ -10,6 +10,8 @@ const publicPages = {
   '/safety': ['Safety | AnyRyde', 'Explore safety for the AnyRyde Bakersfield pilot.'],
   '/support': ['Support | AnyRyde', 'Explore support for the AnyRyde Bakersfield pilot.'],
   '/get-started': ['Get Started | AnyRyde', 'Explore get started for the AnyRyde Bakersfield pilot.'],
+  '/founding-drivers': ['Founding Driver Program | AnyRyde', 'Your car. Your time. Your price. Join the free AnyRyde Founding Driver interest list for the Bakersfield pre-launch pilot.'],
+  '/our-story': ['Our Story | AnyRyde', 'The ride from Denver International Airport to Greeley that inspired a transportation marketplace with more driver pricing control.'],
 
   '/': [
     'AnyRyde | A Fairer, More Transparent Ride Marketplace',
@@ -58,6 +60,8 @@ export default function SeoMetadata() {
     setMeta('og:title', title, 'property');
     setMeta('og:description', description, 'property');
     setMeta('og:url', canonical, 'property');
+    setMeta('og:image', `${ORIGIN}/images/bakersfield-drive.jpg`, 'property');
+    setMeta('twitter:image', `${ORIGIN}/images/bakersfield-drive.jpg`);
     setMeta('twitter:card', 'summary_large_image');
 
     let link = document.head.querySelector('link[rel="canonical"]');
