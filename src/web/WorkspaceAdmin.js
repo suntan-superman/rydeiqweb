@@ -536,6 +536,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
             "restriction",
             "score",
             "winningBid",
+            "winningBidSource",
             "bookingAccount",
             "actualPassenger",
             "cancelReason",
@@ -894,6 +895,10 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
               </>
             ) : (
               <>
+                {section === 'Rides' && data.AutomaticBidding && <p className="ops-auto-bid-summary">
+                  Automatic offers: {data.AutomaticBidding.submitted} submitted · {data.AutomaticBidding.awarded} awarded · {data.AutomaticBidding.skipped} skipped · {data.AutomaticBidding.failed} failed
+                  <small> Recent {data.AutomaticBidding.sampleSize} decisions</small>
+                </p>}
                 <div className="ops-tools">
                   <label>
                     Search
