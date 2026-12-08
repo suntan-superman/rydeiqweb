@@ -134,6 +134,8 @@ async function handle(
   if (['passengerList','passengerSave','passengerRemove','pickupPolicy'].includes(op))
     return require('./passengerManagement').handle(input, context.auth);
   if (op === 'personalRecords') return require('./mobilePersonal').personalRequest(input,context.auth);
+  if (typeof op==='string' && op.startsWith('rating'))
+    return require('./reputation').handle(input,context.auth);
   if (op === 'rideMessageSend') return require('./rideCommunications').send(input,context.auth);
   if (op === 'rideMessageList') return require('./rideCommunications').list(input,context.auth);
   if (['financialOverview','financialExpenseAdd'].includes(op))

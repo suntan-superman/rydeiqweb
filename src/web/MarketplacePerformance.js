@@ -32,6 +32,12 @@ const sections=[
     ['Cancelled reservations','cancelled'],['At risk','atRisk'],['Replacement requests','replacementRequests'],
     ['Replacement awards','replacementAwards'],['Unfulfilled','unfulfilled'],
     ['Driver reconfirmation','reconfirmationRate',percent],['On-time pickup','onTimeRate',percent]]],
+  ['Reliability and ratings','reliability',[
+    ['Driver attributable cancellations','driverCancellations'],['Rider attributable cancellations','riderCancellations'],
+    ['Driver cancellation rate','driverCancellationRate',percent],['Rider cancellation rate','riderCancellationRate',percent],
+    ['Late cancellations','lateCancellations'],['Confirmed no-shows','confirmedNoShows'],
+    ['Average driver rating','driverAverageRating',number],['Average rider rating','riderAverageRating',number],
+    ['Rating participation','ratingParticipation',percent]]],
   ['Driver economics (estimated)','economics',[
     ['Driver compensation','driverCompensationCents',money],['Estimated fuel or energy','estimatedEnergyCents',money],
     ['Estimated wear','estimatedWearCents',money],['Estimated net','estimatedNetCents',money],
@@ -79,6 +85,11 @@ export default function MarketplacePerformance({service,navigate}) {
           <span>{title}</span><strong>{(format||number)(data[key][field])}</strong></div>)}</div>
         {key==='bidding'&&data.bidding.reasons.length>0&&<p>Automatic skip and failure reasons: {data.bidding.reasons.map(row=>`${row.label} (${row.count})`).join(' · ')}</p>}
         {key==='economics'&&<p>Expense snapshots are historical estimates. {data.coverage.economics} awarded rides have complete net and driving-time data.</p>}
+        {key==='reliability'&&<><p>Rates use completed rides plus participant-attributable cancellations in the selected period. Review individual accounts after at least 20 eligible outcomes. Historical records without structured cancellation events remain unavailable.</p>
+          <p>Reasons: {data.reliability.reasons.map(row=>`${row.label} (${row.count})`).join(' · ')||'No records'}</p>
+          <p>Stages: {data.reliability.stages.map(row=>`${row.label} (${row.count})`).join(' · ')||'No records'}</p>
+          <p>Confirmed no-show trend: {data.reliability.noShowDays.map(row=>`${row.label} (${row.count})`).join(' · ')||'No records'}</p>
+          <button onClick={()=>navigate('Reliability')}>Open reliability review</button></>}
       </section>)}
       <section className="ops-item"><h2>Demand patterns</h2>
         <div className="ops-marketplace-breakdowns">{[['By pickup city','cities'],['By day','days'],['By hour','hours'],

@@ -92,11 +92,14 @@ async function invitation(snapshot, context) {
     db().doc(`integrationTests/standard/driverDiscovery/${uid}`).get(),
     db().doc(`integrationTests/standard/rideRequests/${rideId}`).get(),
   ]);
-  if (!profile.exists || profile.get('online') !== true || profile.get('eligible') !== true ||
-      !ride.exists || ride.get('status') !== 'bidding' || ride.get('expiresAt') <= Date.now() ||
-      !ride.get('invitedDrivers')?.includes(uid)) return null;
-  return sendEvent(`invite:${uid}:${rideId}`, uid, 'driver', 'New ride request',
-    `${snapshot.get('pickupArea') || 'Pickup area available'} · Review before ${new Date(ride.get('expiresAt')).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' })}`,
+  const replacement = ride.get('reservation')?.replacement;
+  const replacing = ride.get('status') === 'confirmed' && replacement?.phase === 'bidding' &&
+    replacement.invitedDrivers?.includes(uid) && replacement.expiresAt > Date.now();
+  if (!profile.exists || (!ride.get('reservation') && profile.get('online') !== true) || profile.get('eligible') !== true ||
+      !ride.exists || !(replacing || (ride.get('status') === 'bidding' && ride.get('expiresAt') > Date.now() &&
+      ride.get('invitedDrivers')?.includes(uid)))) return null;
+  return sendEvent(`${replacing?'replacement-':''}invite:${uid}:${rideId}`, uid, 'driver', replacing ? 'Replacement scheduled ride request' : ride.get('reservation') ? 'New scheduled ride request' : 'New ride request',
+    `${snapshot.get('pickupArea') || 'Pickup area available'} · ${ride.get('reservation') ? require('./reservations').localTime(ride.get('reservation').pickupAtMs) : 'Review before '+new Date(ride.get('expiresAt')).toLocaleTimeString('en-US', { timeZone: 'America/Los_Angeles', hour: 'numeric', minute: '2-digit' })}`,
     { type: 'request', rideId }, true);
 }
 
@@ -111,22 +114,56 @@ async function rideChanged(change, context) {
           'New driver offer', 'A driver has offered a fare for your ride.', { type: 'offer', rideId }));
     }
   }
+  if (after.status === 'confirmed' && after.reservation?.replacement?.phase === 'bidding') {
+    for (const [driverId,bid] of Object.entries(after.reservation.replacement.bids || {}))
+      if (bid?.revision && bid.revision !== before.reservation?.replacement?.bids?.[driverId]?.revision)
+        sends.push(sendEvent(`replacement-offer:${rideId}:${driverId}:${bid.revision}`,after.riderId,'rider',
+          'Replacement driver offer','Review and approve a replacement offer in AnyRyde.',{type:'ride',rideId}));
+  }
   if (after.status !== before.status) {
-    if (after.status === 'awarded') {
-      sends.push(sendEvent(`assigned:${rideId}`, after.riderId, 'rider', 'Driver assigned', 'Your selected driver is on the way.', { type: 'ride', rideId }));
-      sends.push(sendEvent(`accepted:${rideId}:${after.driverId}`, after.driverId, 'driver', 'Your bid was accepted', 'Open AnyRyde to review your awarded ride.', { type: 'ride', rideId }));
+    if (after.status === 'awarded' || after.status === 'confirmed') {
+      sends.push(sendEvent(`assigned:${rideId}`, after.riderId, 'rider', after.reservation ? 'Reservation confirmed' : 'Driver assigned',
+        after.reservation ? 'Your driver is confirmed for your scheduled pickup.' : 'Your selected driver is on the way.', { type: 'ride', rideId }));
+      sends.push(sendEvent(`accepted:${rideId}:${after.driverId}`, after.driverId, 'driver', after.reservation ? 'Reservation awarded' : 'Your bid was accepted',
+        'Open AnyRyde to review your ride.', { type: 'ride', rideId }));
       for (const driverId of Object.keys(after.bids || {})) if (driverId !== after.driverId)
         sends.push(sendEvent(`not-selected:${rideId}:${driverId}`, driverId, 'driver', 'Bid not selected', 'The rider selected another offer.', { type: 'bid', rideId }));
     }
     const riderStages = { en_route: 'Driver approaching', arrived: 'Driver arrived', in_progress: 'Ride started', completed: 'Ride completed', cancelled: 'Ride cancelled' };
     if (riderStages[after.status]) sends.push(sendEvent(`rider:${rideId}:${after.status}`, after.riderId, 'rider',
-      riderStages[after.status], 'Open AnyRyde for the latest ride status.', { type: 'ride', rideId }));
+      after.status === 'cancelled' && after.cancellationRole === 'driver' ? 'Your driver cancelled the ride' : riderStages[after.status],
+      after.status === 'cancelled'
+        ? `${after.cancellationRole === 'driver' ? 'Driver' : 'Rider'} cancelled${after.cancellationReasonLabel && after.cancellationReasonCode !== 'safety_concern' && after.cancellationReasonCode !== 'legacy_unrecorded' ? ': ' + after.cancellationReasonLabel : '.'} Open AnyRyde for status and next steps.`
+        : 'Open AnyRyde for the latest ride status.', { type: 'ride', rideId }));
     if (after.status === 'cancelled' && after.driverId)
-      sends.push(sendEvent(`driver:${rideId}:cancelled`, after.driverId, 'driver', 'Ride cancelled', 'This ride is no longer active.', { type: 'ride', rideId }));
+      sends.push(sendEvent(`driver:${rideId}:cancelled`, after.driverId, 'driver', 'Ride cancelled',
+        after.cancellationRole === 'rider' && after.cancellationReasonLabel && after.cancellationReasonCode !== 'safety_concern' && after.cancellationReasonCode !== 'legacy_unrecorded'
+          ? `Rider cancelled: ${after.cancellationReasonLabel}. Open AnyRyde for status.` : 'This ride is no longer active.', { type: 'ride', rideId }));
     if (after.status === 'cancelled' && !after.driverId)
       for (const driverId of Object.keys(after.bids || {}))
         sends.push(sendEvent(`bid:${rideId}:${driverId}:cancelled`, driverId, 'driver', 'Ride request cancelled',
           'This request is no longer open for bids.', { type: 'bid', rideId }));
+  }
+  if (after.paymentState === 'stripe_test_payment_action_required' && before.paymentState !== after.paymentState)
+    sends.push(sendEvent(`payment:${rideId}:action-required`,after.riderId,'rider',
+      'Reservation payment needs attention','Open AnyRyde to update your test card.',{type:'ride',rideId}));
+  if (after.reservation?.driverUnable && !before.reservation?.driverUnable)
+    sends.push(sendEvent(`reservation:${rideId}:driver-unable`,after.riderId,'rider',
+      'Reservation needs a new driver','Your driver cannot make the scheduled pickup. Operations is reviewing options.',
+      {type:'ride',rideId}));
+  if (after.reservation?.replacement?.phase === 'bidding' && before.reservation?.replacement?.phase !== 'bidding')
+    sends.push(sendEvent(`replacement-search:${rideId}`,after.riderId,'rider',
+      'Searching for a replacement driver','Operations is requesting new offers for your scheduled pickup.',{type:'ride',rideId}));
+  if (after.reservation?.replacement?.phase === 'no_candidates' && before.reservation?.replacement?.phase !== 'no_candidates')
+    sends.push(sendEvent(`replacement-unavailable:${rideId}`,after.riderId,'rider',
+      'No replacement driver available','Open AnyRyde to review or cancel your reservation.',{type:'ride',rideId}));
+  if (after.reservation?.replacement?.phase === 'accepted' && before.reservation?.replacement?.phase !== 'accepted') {
+    sends.push(sendEvent(`replacement-accepted:${rideId}`,after.riderId,'rider',
+      'Replacement driver confirmed','Your approved replacement driver is assigned.',{type:'ride',rideId}));
+    sends.push(sendEvent(`replacement-awarded:${rideId}:${after.driverId}`,after.driverId,'driver',
+      'Scheduled ride awarded','Open Schedule to confirm your availability.',{type:'ride',rideId}));
+    if (before.driverId) sends.push(sendEvent(`replacement-released:${rideId}:${before.driverId}`,before.driverId,'driver',
+      'Reservation reassigned','You are no longer assigned to this reservation.',{type:'ride',rideId}));
   }
   return Promise.allSettled(sends);
 }

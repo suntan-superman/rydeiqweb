@@ -47,10 +47,13 @@ const city = address => {
   const parts=text.split(',').map(part=>part.trim());
   return parts.length>=2 ? parts[1].replace(/\s+[A-Z]{2}\s*\d{5}.*/,'') : null;
 };
-function report(rides,decisions,drivers,presence,dates,mode,truncated,registeredDriverIds=[]) {
+function report(rides,decisions,drivers,presence,dates,mode,truncated,registeredDriverIds=[],cancellationEvents=[],ratingEvents=[]) {
   const rideMode=ride=>ride.paymentMethod==='stripe-test'?'stripe_test':
     ride.paymentMethod?'simulation':'unknown';
   const selected=rides.filter(ride=>mode==='all'||rideMode(ride)===mode);
+  const selectedIds=new Set(selected.map(ride=>ride.id));
+  const relevantCancellations=cancellationEvents.filter(event=>selectedIds.has(event.rideId));
+  const relevantRatings=ratingEvents.filter(event=>selectedIds.has(event.rideId));
   const awarded=selected.filter(ride=>!!ride.acceptedBid || !!ride.awardedAt);
   const completed=awarded.filter(ride=>ride.status==='completed');
   const cancelled=selected.filter(ride=>['cancelled','canceled'].includes(ride.status));
@@ -130,6 +133,22 @@ function report(rides,decisions,drivers,presence,dates,mode,truncated,registered
       unfulfilled:scheduled.filter(ride=>['unfulfilled','expired'].includes(ride.status)).length,
       reconfirmationRate:null,
       onTimeRate:null},
+    reliability:{driverCancellations:relevantCancellations.filter(e=>e.actorRole==='driver'&&e.attributable).length,
+      riderCancellations:relevantCancellations.filter(e=>e.actorRole==='rider'&&e.attributable).length,
+      driverCancellationRate:ratio(relevantCancellations.filter(e=>e.actorRole==='driver'&&e.attributable).length,
+        completed.length+relevantCancellations.filter(e=>e.actorRole==='driver'&&e.attributable).length),
+      riderCancellationRate:ratio(relevantCancellations.filter(e=>e.actorRole==='rider'&&e.attributable).length,
+        completed.length+relevantCancellations.filter(e=>e.actorRole==='rider'&&e.attributable).length),
+      confirmedNoShows:relevantCancellations.filter(e=>e.classification==='confirmed_no_show').length,
+      lateCancellations:relevantCancellations.filter(e=>e.driverApproaching&&e.driverAwarded).length,
+      riderAverageRating:average(relevantRatings.filter(e=>e.targetRole==='rider'&&e.released&&!e.excluded).map(e=>e.stars)),
+      driverAverageRating:average(relevantRatings.filter(e=>e.targetRole==='driver'&&e.released&&!e.excluded).map(e=>e.stars)),
+      ratingParticipation:ratio(relevantRatings.length,completed.length*2),
+      reasons:Object.entries(relevantCancellations.reduce((acc,e)=>{const key=e.reasonLabel||'Unrecorded';acc[key]=(acc[key]||0)+1;return acc;},{})).map(([label,count])=>({label,count})),
+      stages:Object.entries(relevantCancellations.reduce((acc,e)=>{const key=e.classification||'Unclassified';acc[key]=(acc[key]||0)+1;return acc;},{})).map(([label,count])=>({label,count})),
+      noShowDays:Object.entries(relevantCancellations.filter(e=>e.classification==='confirmed_no_show').reduce((acc,e)=>{
+        const day=localDate(time(e.createdAt));acc[day]=(acc[day]||0)+1;return acc;},{})).map(([label,count])=>({label,count})),
+      insufficientHistory:completed.length+relevantCancellations.length<20},
     economics:{driverCompensationCents:completed.length?sum(completed.map(ride=>ride.acceptedBid?.quote?.payoutCents||0)):null,
       estimatedEnergyCents:economic.some(row=>Number.isFinite(row.energyCents))?sum(economic.map(row=>row.energyCents).filter(Number.isFinite)):null,
       estimatedWearCents:economic.some(row=>Number.isFinite(row.wearCents))?sum(economic.map(row=>row.wearCents).filter(Number.isFinite)):null,
@@ -148,20 +167,26 @@ async function handle(input, workspace) {
   const mode=input.mode||'all';
   if (!['all','simulation','stripe_test'].includes(mode)) fail('Invalid data mode.');
   const db=admin.firestore(),r=root();
-  const [rides,decisions,drivers,presence,applications]=await Promise.all([
+  const [rides,decisions,drivers,presence,applications,cancellations,ratings]=await Promise.all([
     r.collection('rideRequests').where('createdAt','>=',admin.firestore.Timestamp.fromMillis(dates.start))
       .where('createdAt','<',admin.firestore.Timestamp.fromMillis(dates.end)).orderBy('createdAt').limit(1001).get(),
     r.collection('automaticBidDecisions').where('startedAt','>=',admin.firestore.Timestamp.fromMillis(dates.start))
       .where('startedAt','<',admin.firestore.Timestamp.fromMillis(dates.end)).orderBy('startedAt').limit(1001).get(),
     r.collection('driverDiscovery').limit(501).get(),db.collection('opsDriverPresence').limit(501).get(),
     db.collection('driverApplications').limit(501).get(),
+    r.collection('rideCancellations').where('createdAt','>=',admin.firestore.Timestamp.fromMillis(dates.start))
+      .where('createdAt','<',admin.firestore.Timestamp.fromMillis(dates.end)).orderBy('createdAt').limit(1001).get(),
+    r.collection('rideRatings').where('submittedAt','>=',admin.firestore.Timestamp.fromMillis(dates.start))
+      .where('submittedAt','<',admin.firestore.Timestamp.fromMillis(dates.end)).orderBy('submittedAt').limit(1001).get(),
   ]);
   const rows=rides.docs.slice(0,1000).map(doc=>({id:doc.id,...doc.data()}));
   const now=Date.now();
   return report(rows,decisions.docs.slice(0,1000).map(doc=>doc.data()),
     drivers.docs.slice(0,500).map(doc=>({id:doc.id,...doc.data()})),
     presence.docs.slice(0,500).map(doc=>({id:doc.id,...doc.data(),fresh:now-time(doc.get('updatedAt'))<120000})),
-    dates,mode,rides.size>1000||decisions.size>1000||drivers.size>500||presence.size>500||applications.size>500,
-    applications.docs.slice(0,500).map(doc=>doc.id));
+    dates,mode,rides.size>1000||decisions.size>1000||drivers.size>500||presence.size>500||applications.size>500||cancellations.size>1000||ratings.size>1000,
+    applications.docs.slice(0,500).map(doc=>doc.id),
+    cancellations.docs.slice(0,1000).map(doc=>({id:doc.id,...doc.data()})),
+    ratings.docs.slice(0,1000).map(doc=>({id:doc.id,...doc.data()})));
 }
 module.exports={handle,report,range};

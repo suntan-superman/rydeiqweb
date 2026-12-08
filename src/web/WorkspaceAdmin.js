@@ -7,6 +7,7 @@ import PickupPolicySettings from './PickupPolicySettings';
 import ReservationPolicySettings from './ReservationPolicySettings';
 import Financials from './Financials';
 import MarketplacePerformance from './MarketplacePerformance';
+import ReliabilityAdmin,{ReliabilityRecord} from './ReliabilityAdmin';
 import Communications from './Communications';
 import FoundingDriversAdmin from './FoundingDriversAdmin';
 import React, { useEffect, useState } from "react";
@@ -272,7 +273,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
   const [readinessFilter,setReadinessFilter]=useState('all');
   const [driverTab, setDriverTab] = useState("Overview");
   const [preview, setPreview] = useState(null);
-  const needsOperations = !['Live Operations','Financials','Communications','Marketplace Performance','Founding Drivers'].includes(view.section);
+  const needsOperations = !['Live Operations','Financials','Communications','Marketplace Performance','Founding Drivers','Reliability'].includes(view.section);
   useEffect(() => {
     if (!needsOperations) return;
     let active = true;
@@ -443,7 +444,6 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
     const account = data.Settings.find(
       (a) => a.id === (record.owner || record.id),
     );
-    const driverInfo = data.Reliability.find((r) => r.id === record.id);
     const documents = app?.documents || [];
     return (
       <article className="ops-detail" key={record.id}>
@@ -618,22 +618,10 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
         )}
         {section === "Drivers" && driverTab === "Overview" && (
           <>
-            <h3>Reliability</h3>
-            {driverInfo && (
-              <Fields
-                record={driverInfo}
-                keys={[
-                  "awarded",
-                  "completed",
-                  "rate",
-                  "cancellations",
-                  "rating",
-                  "restriction",
-                ]}
-              />
-            )}
+            <ReliabilityRecord service={service} uid={record.id} role="driver" onOpen={()=>go('Reliability')}/>
           </>
         )}
+        {section === "Riders" && <ReliabilityRecord service={service} uid={record.id} role="rider" onOpen={()=>go('Reliability')}/>}
         {(section === "Drivers" ? driverTab === "Rides and earnings" : ["Riders", "Settings"].includes(section)) && (
           <>
             <h3>Ride and settlement history</h3>
@@ -837,6 +825,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
           {section === 'Live Operations' && <LiveOperations service={service} navigate={(area, recordId) => go(area, 'all', recordId || null)} />}
           {section === 'Financials' && <Financials service={service} />}
           {section === 'Marketplace Performance' && <MarketplacePerformance service={service} navigate={(area,recordId)=>go(area,'all',recordId||null)} />}
+          {section === 'Reliability' && <ReliabilityAdmin service={service} refresh={refresh} navigate={(area,recordId)=>go(area,'all',recordId||null)} />}
           {section === 'Communications' && <Communications service={service} initialDriverId={id} />}
           {section === 'Founding Drivers' && <FoundingDriversAdmin service={service} />}
           {needsOperations && !data && !error && <p role="status">Loading operations…</p>}
