@@ -1,0 +1,3 @@
+import { defineConfig, devices } from '@playwright/test';
+export default defineConfig({ testDir: '.', testMatch: 'syncfusion.spec.js', fullyParallel: false, workers: 1, retries: 0, timeout: 30_000, expect: { timeout: 8_000 }, reporter: [['list'], ['html', { outputFolder: '../../playwright-report/syncfusion', open: 'never' }], ['junit', { outputFile: '../../test-results/syncfusion-junit.xml' }]], outputDir: '../../test-results/syncfusion', use: { baseURL: 'http://127.0.0.1:4182', ...devices['Desktop Chrome'] }, webServer: { command: 'node node_modules/vite/bin/vite.js --config vite.config.js', url: 'http://127.0.0.1:4182/tests/syncfusion/fixture.html', reuseExistingServer: !process.env.CI, timeout: 60_000 } });
+

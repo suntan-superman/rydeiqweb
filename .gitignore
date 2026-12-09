@@ -69,3 +69,9 @@ RydeIQ Test Drivers.txt
 AnyRyde Specs and Users.txt
 AnyRyde Email Addresses.txt
 *-debug.log
+
+# Local Syncfusion Playwright tooling and output
+/tests/syncfusion/node_modules/
+/test-results/syncfusion/
+/test-results/syncfusion-junit.xml
+/playwright-report/syncfusion/
