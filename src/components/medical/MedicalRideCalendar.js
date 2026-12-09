@@ -152,7 +152,8 @@ const MedicalRideCalendar = ({ user }) => {
 
   // Handle calendar event click
   const onEventClick = (args) => {
-    setSelectedRide(args.data);
+    const clickedRide = Array.isArray(args.event) ? args.event[0] : args.event;
+    setSelectedRide(clickedRide);
     setShowRideDetails(true);
   };
 
