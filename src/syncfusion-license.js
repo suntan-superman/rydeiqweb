@@ -1,19 +1,16 @@
-// Syncfusion License Registration
+// Syncfusion license registration. The key is supplied at build time via
+// REACT_APP_SYNCFUSION_LICENSE_KEY (Netlify env var / local .env.local).
 import { registerLicense } from '@syncfusion/ej2-base';
 
-// Register the Enterprise license key for all Syncfusion components
-registerLicense(
-  "Ngo9BigBOggjHTQxAR8/V1JEaF1cWmhIfEx1RHxQdld5ZFRHallYTnNWUj0eQnxTdEBjUHxecXJXR2BUVUV/X0leYw=="
-);
-// Also register for specific packages being used
-try {
-  // Register for Schedule components
-  registerLicense(
-    "Ngo9BigBOggjHTQxAR8/V1JEaF1cWmhIfEx1RHxQdld5ZFRHallYTnNWUj0eQnxTdEBjUHxecXJXR2BUVUV/X0leYw=="
+const licenseKey = process.env.REACT_APP_SYNCFUSION_LICENSE_KEY;
+
+if (licenseKey) {
+  registerLicense(licenseKey);
+} else {
+  console.warn(
+    'REACT_APP_SYNCFUSION_LICENSE_KEY is not set; Syncfusion components will show a trial banner.'
   );
-} catch (error) {
-  console.warn('Syncfusion license registration warning:', error);
 }
 
-const licenseStatus = 'Syncfusion license registered';
+const licenseStatus = licenseKey ? 'Syncfusion license registered' : 'Syncfusion license missing';
 export default licenseStatus;
