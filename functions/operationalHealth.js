@@ -75,6 +75,27 @@ async function functionMetrics(now, threshold) {
   } catch (error) { return { state: 'unavailable', detail: `Cloud Monitoring query unavailable (${error.code || error.name || 'unknown'})` }; }
 }
 
+async function checkInvocationSpike(now = Date.now()) {
+  const store = root();
+  const saved = (await store.collection('operationalConfig').doc('invocationSpike').get()).data() || {};
+  const threshold = { minimumCalls: Number.isInteger(saved.minimumCalls) ? saved.minimumCalls : 100,
+    baselineMultiplier: Number.isFinite(saved.baselineMultiplier) ? saved.baselineMultiplier : 5 };
+  const metrics = await functionMetrics(now, threshold);
+  if (!metrics.spike) return metrics;
+  const ref = store.collection('operationalAlerts').doc('invocation_spike_webWorkspace');
+  const bucket = Math.floor(now / (5 * 60000));
+  await admin.firestore().runTransaction(async tx => {
+    const alert = await tx.get(ref), previous = alert.data();
+    if (previous?.lastBucket === bucket) return;
+    tx.set(ref, { key: ref.id, type: 'invocation_spike', service: 'webWorkspace', severity: 'critical',
+      message: `${metrics.buckets[0]} invocations in five minutes; threshold ${Math.ceil(metrics.trigger)}.`,
+      status: 'active', count: (previous?.count || 0) + 1, lastBucket: bucket,
+      firstAt: previous?.firstAt || admin.firestore.FieldValue.serverTimestamp(),
+      latestAt: admin.firestore.FieldValue.serverTimestamp(), area: 'System Health', recordId: null }, { merge: true });
+  });
+  return metrics;
+}
+
 async function snapshot(workspace) {
   const now = Date.now();
   if (cache.value && now - cache.at < 60000) return cache.value;
@@ -96,20 +117,7 @@ async function snapshot(workspace) {
   const sources = ['rides', 'transactions', 'webhooks', 'presence', 'push', 'reservations', 'fuel'];
   const unavailable = results.flatMap((r, i) => r.status === 'rejected' ? [sources[i]] : []);
   const [rides, transactions, webhooks, presence, push, reservations] = [0,1,2,3,4,5].map(rows);
-  const metrics = await functionMetrics(now, threshold);
-  if (metrics.spike) {
-    const ref = store.collection('operationalAlerts').doc('invocation_spike_webWorkspace');
-    const bucket = Math.floor(now / (5 * 60000));
-    await db.runTransaction(async tx => {
-      const saved = await tx.get(ref), previous = saved.data();
-      if (previous?.lastBucket === bucket) return;
-      tx.set(ref, { key: ref.id, type: 'invocation_spike', service: 'webWorkspace', severity: 'critical',
-        message: `${metrics.buckets[0]} invocations in five minutes; threshold ${Math.ceil(metrics.trigger)}.`,
-        status: 'active', count: (previous?.count || 0) + 1, lastBucket: bucket,
-        firstAt: previous?.firstAt || admin.firestore.FieldValue.serverTimestamp(),
-        latestAt: admin.firestore.FieldValue.serverTimestamp(), area: 'System Health', recordId: null }, { merge: true });
-    });
-  }
+  const metrics = await checkInvocationSpike(now);
   const exceptions = classify({ rides: [...new Map([...rides, ...reservations].map(r => [r.id, r])).values()], transactions, presence, push }, now);
   await Promise.allSettled(exceptions.slice(0, 30).map(async item => {
     const ref = store.collection('operationalAlerts').doc(item.key);
@@ -156,4 +164,4 @@ async function handle(input, context, workspace) {
   return { ok: true };
 }
 
-module.exports = { handle, classify, LIMITS };
+module.exports = { handle, classify, checkInvocationSpike, LIMITS };
