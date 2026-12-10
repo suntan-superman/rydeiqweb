@@ -1,13 +1,62 @@
 # AnyRyde
 
-> AnyRyde presents a ride marketplace designed around ride bidding, giving riders a way to compare offers and drivers more choice over which rides to pursue.
+> AnyRyde is a transportation technology marketplace designed around driver-controlled fares, competitive bidding, financial transparency and mutual accountability. Drivers determine their own prices, and passengers compare offers and select their preferred transportation provider.
 
-Use the public site for current availability and information about the founding driver program.
+AnyRyde is developed by Workside Software LLC. Its guiding principle is: Your car. Your time. Your price.
+
+## About AnyRyde
+
+AnyRyde is designed to provide an alternative to conventional rideshare pricing models by giving independent transportation providers greater control over their fares and estimated profitability.
+
+Drivers can review estimated fuel costs, vehicle operating expenses, platform fees and net earnings before submitting an offer. Passengers can compare competing offers based on price, pickup time, vehicle information and driver reputation.
+
+## Platform capabilities
+
+The platform is being developed and tested with the following capabilities:
+
+- Driver-controlled fares and competitive bidding.
+- Optional passenger-proposed fares.
+- Driver-controlled automatic bidding based on financial and operational preferences.
+- Vehicle-specific fuel economy and operating expense estimates.
+- Local fuel price integration.
+- Estimated net earnings and earnings per driving hour.
+- Immediate and scheduled transportation requests.
+- Reservation monitoring and replacement coordination.
+- Transparent platform fees.
+- Private rider-driver messaging and telephone calls.
+- Structured cancellation reasons and reliability tracking.
+- Two-way rider and driver ratings.
+
+## Intended audience
+
+- Independent rideshare drivers.
+- Existing transportation businesses.
+- Taxi, limousine and black car operators.
+- Passengers seeking competitive transportation options.
+- Drivers interested in greater pricing independence and financial transparency.
+
+## Current availability
+
+AnyRyde is currently in pre-launch testing.
+
+Bakersfield, California, is the planned initial commercial market, with potential expansion into additional California markets and other states.
+
+Commercial transportation is not currently available. Launch remains subject to applicable insurance, regulatory and operational requirements.
+
+The Founding Driver Program accepts expressions of interest from prospective transportation providers. Participation does not constitute commercial driver approval or guarantee a launch date.
 
 ## Public resources
 
-- [AnyRyde](https://anyryde.com/): Marketplace overview.
-- [About AnyRyde](https://anyryde.com/about): Product approach and background.
-- [Founding drivers](https://anyryde.com/founding-drivers): Information for drivers interested in the program.
-- [Our story](https://anyryde.com/our-story): Company background.
-- [Contact](https://anyryde.com/contact): Public inquiries.
+- [AnyRyde](https://anyryde.com/): Transportation marketplace overview and core principles.
+- [About AnyRyde](https://anyryde.com/about): Business model, product approach and background.
+- [Founding Driver Program](https://anyryde.com/founding-drivers): Information and interest registration for prospective transportation providers.
+- [Our Story](https://anyryde.com/our-story): The founding motivation behind AnyRyde and its approach to rideshare economics.
+- [Contact](https://anyryde.com/contact): Public inquiries and business opportunities.
+
+## Company information
+
+- Product: AnyRyde
+- Developer: Workside Software LLC
+- Industry: Transportation technology and rideshare marketplaces
+- Planned initial market: Bakersfield, California, United States
+- Website: https://anyryde.com/
