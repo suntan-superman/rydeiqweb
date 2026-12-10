@@ -75,3 +75,6 @@ AnyRyde Email Addresses.txt
 /test-results/syncfusion/
 /test-results/syncfusion-junit.xml
 /playwright-report/syncfusion/
+/test-results/anyryde/
+/test-results/anyryde-browser/
+!ANYRYDE_LIFECYCLE_REGRESSION_REPORT.md
