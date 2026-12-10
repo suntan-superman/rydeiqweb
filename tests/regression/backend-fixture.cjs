@@ -21,6 +21,7 @@ function fixture(){
       docs=docs.slice(0,cap);return {docs,size:docs.length,empty:!docs.length};}};}
   const db={doc,collection,runTransaction:callback=>{const run=serial.then(async()=>{active=new Map([...rows].map(([k,v])=>[k,copy(v)]));const tx={get:ref=>ref.get(),set:(ref,v,o)=>write(ref,v,o?.merge),update,delete:ref=>state().delete(ref.path),create:(ref,v)=>{if(state().has(ref.path))throw Object.assign(Error('exists'),{code:6});write(ref,v);}};try{const result=await callback(tx);rows=active;return result;}finally{active=null;}});serial=run.catch(()=>{});return run;}};
   db.batch=()=>{const writes=[];return {create:(ref,value)=>writes.push(()=>ref.create(value)),set:(ref,value,options)=>writes.push(()=>ref.set(value,options)),update:(ref,value)=>writes.push(()=>ref.update(value)),commit:async()=>{for(const apply of writes)await apply();}};};
+  db.getAll=async(...refs)=>Promise.all(refs.map(ref=>ref.get()));
   const firestore=()=>db;firestore.FieldValue={serverTimestamp:()=>timestamp(),delete:()=>DELETE};firestore.Timestamp={fromMillis:timestamp,now:()=>timestamp()};
   const admin={firestore,auth:()=>({getUser:async()=>({customClaims:{anyrydeTestRole:'driver'}})}),app:()=>({options:{credential:{getAccessToken:async()=>({access_token:'fixture'})}}})};
   const scoped={...db,doc:p=>doc('integrationTests/standard/'+p),collection:p=>collection('integrationTests/standard/'+p)};

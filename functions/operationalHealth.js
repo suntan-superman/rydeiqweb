@@ -7,6 +7,7 @@ const id = value => typeof value === 'string' && /^[\w-]{1,128}$/.test(value);
 const fail = (code, message) => { throw new https.HttpsError(code, message); };
 const cache = { at: 0, value: null };
 const LIMITS = { rides: 100, reservations: 100, presence: 100, transactions: 100, webhooks: 30, push: 50, alerts: 100 };
+const fuelCacheQuery=()=>admin.firestore().collection('vehicleEconomicsCache').orderBy('__name__').startAt('localFuel_').endAt('localFuel_\uf8ff').limit(10).get();
 
 function classify({ rides, presence, transactions, push }, now = Date.now()) {
   const exceptions = [];
@@ -99,7 +100,7 @@ async function checkInvocationSpike(now = Date.now()) {
 async function snapshot(workspace) {
   const now = Date.now();
   if (cache.value && now - cache.at < 60000) return cache.value;
-  const db = workspace.db, store = root();
+  const store = root();
   const thresholdDoc = await store.collection('operationalConfig').doc('invocationSpike').get();
   const stored = thresholdDoc.data() || {};
   const threshold = { minimumCalls: Number.isInteger(stored.minimumCalls) ? stored.minimumCalls : 100,
@@ -111,7 +112,7 @@ async function snapshot(workspace) {
     admin.firestore().collection('opsDriverPresence').limit(LIMITS.presence).get(),
     admin.firestore().collection('opsNotificationEvents').orderBy('createdAt', 'desc').limit(LIMITS.push).get(),
     store.collection('rideRequests').where('reservation.pickupAtMs', '>=', now - 3600000).where('reservation.pickupAtMs', '<=', now + 25 * 3600000).limit(LIMITS.reservations).get(),
-    db.collection('vehicleEconomicsCache').orderBy('__name__').startAt('localFuel_').endAt('localFuel_\uf8ff').limit(10).get(),
+    fuelCacheQuery(),
   ]);
   const rows = index => results[index].status === 'fulfilled' ? results[index].value.docs.map(d => ({ id: d.id, ...d.data() })) : [];
   const sources = ['rides', 'transactions', 'webhooks', 'presence', 'push', 'reservations', 'fuel'];
@@ -136,7 +137,8 @@ async function snapshot(workspace) {
     ...['Firebase usage', 'Google Maps errors', 'Twilio voice errors', 'EPA lookup failures', 'Scheduled function executions'].map(name => ({ name, state: 'unavailable', detail: 'Metric is not yet connected to this workspace' })),
   ];
   const alerts = (await store.collection('operationalAlerts').orderBy('latestAt', 'desc').limit(LIMITS.alerts).get()).docs.map(d => ({ id: d.id, ...d.data() }));
-  const value = { observedAt: now, limits: LIMITS, unavailable, services, exceptions, alerts, metrics, threshold, samples: { rides: rides.length, transactions: transactions.length, webhooks: webhooks.length, push: push.length, presence: presence.length } };
+  const recordLabels=Object.fromEntries([...rides.map(row=>[row.id,[row.pickup,row.dropoff].filter(Boolean).join(' → ')||null]),...presence.map(row=>[row.id,row.driverName||null])]);
+  const value = { recordLabels,observedAt: now, limits: LIMITS, unavailable, services, exceptions, alerts, metrics, threshold, samples: { rides: rides.length, transactions: transactions.length, webhooks: webhooks.length, push: push.length, presence: presence.length } };
   cache.at = now; cache.value = value;
   return value;
 }
@@ -164,4 +166,4 @@ async function handle(input, context, workspace) {
   return { ok: true };
 }
 
-module.exports = { handle, classify, checkInvocationSpike, LIMITS };
+module.exports = { handle, classify, checkInvocationSpike, fuelCacheQuery, LIMITS };

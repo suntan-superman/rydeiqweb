@@ -12,10 +12,10 @@ for(const theme of ['light','dark'])for(const width of [1280,1440,1920,768,390])
     const failures=[];page.on('pageerror',error=>{failures.push(error.message);console.log(error.stack);});
     await page.goto('/tests/regression/dashboard-fixture.html?'+new URLSearchParams({area,theme}));
     await expect(page.getByRole('heading',{name:area,exact:true})).toBeVisible();
-    const metrics=page.locator(area==='Marketplace Performance'?'.mp-primary > div':area==='System Health'?'.ops-health-summary > div':area==='Founding Drivers'?'.founding-admin-summary > div':'.ops-metrics > div');
+    const metrics=page.locator(area==='Marketplace Performance'?'.mp-primary > div':area==='System Health'?'.ops-health-summary > div':area==='Founding Drivers'?'.founding-admin-summary > div':area==='Insurance Exposure'?'.ops-exposure-groups > section':'.ops-metrics > div');
     await expect(metrics.first()).toBeVisible();
     const boxes=await metrics.evaluateAll(nodes=>nodes.map(node=>{const b=node.getBoundingClientRect();return {x:b.x,y:b.y,width:b.width,height:b.height};}));
-    if(width>=1280){expect(new Set(boxes.map(b=>Math.round(b.x))).size).toBeGreaterThanOrEqual(4);expect(boxes[0].height).toBeLessThan(150);}
+    if(width>=1280){expect(new Set(boxes.map(b=>Math.round(b.x))).size).toBeGreaterThanOrEqual(area==='Insurance Exposure'?2:4);expect(boxes[0].height).toBeLessThan(area==='Insurance Exposure'?330:150);}
     for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++)expect(boxes[i].x+boxes[i].width<=boxes[j].x+1||boxes[j].x+boxes[j].width<=boxes[i].x+1||boxes[i].y+boxes[i].height<=boxes[j].y+1||boxes[j].y+boxes[j].height<=boxes[i].y+1).toBeTruthy();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1)).toBeTruthy();
     const overflow=await page.locator('.ops-main main').evaluate(node=>node.scrollWidth>node.clientWidth+1);expect(overflow).toBeFalsy();

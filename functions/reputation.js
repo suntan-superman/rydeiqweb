@@ -164,13 +164,14 @@ async function adminOverview(input,auth){
     admin.firestore().doc('appConfig/reliabilityPolicy').get(),
   ]);
   const timestamp=value=>value?.toMillis?.()||null;
-  return {policy:{monitor:policy.get('monitor')??0.05,flag:policy.get('flag')??0.10,
+  const accountNames=await require('./adminDisplayNames').namesFor([...cancellations.docs.flatMap(d=>[d.get('actorId'),d.get('riderId'),d.get('driverId')]),...ratings.docs.flatMap(d=>[d.get('authorId'),d.get('targetId')]),...rides.docs.flatMap(d=>[d.get('riderId'),d.get('driverId')])]);
+  return {accountNames,policy:{monitor:policy.get('monitor')??0.05,flag:policy.get('flag')??0.10,
       priority:policy.get('priority')??0.20,minimumEligible:policy.get('minimumEligible')??20},
     cancellations:cancellations.docs.map(d=>({id:d.id,...d.data(),createdAtMs:timestamp(d.get('createdAt')),
       createdAt:null,comment:d.get('comment')||''})),
     ratings:ratings.docs.map(d=>({id:d.id,...d.data(),submittedAtMs:timestamp(d.get('submittedAt')),
       submittedAt:null,releasedAt:null,moderatedAt:null})),
-    rides:rides.docs.map(d=>({id:d.id,riderId:d.get('riderId'),driverId:d.get('driverId'),
+    rides:rides.docs.map(d=>({id:d.id,riderId:d.get('riderId'),driverId:d.get('driverId'),label:[d.get('pickup'),d.get('dropoff')].filter(Boolean).join(' → ')||null,
       status:d.get('status'),simulated:d.get('simulated'),stripeTest:!!d.get('stripeIntentId'),
       reservation:!!d.get('reservation'),awardedAtMs:timestamp(d.get('awardedAt')),
       completedAtMs:timestamp(d.get('completedAt'))})),

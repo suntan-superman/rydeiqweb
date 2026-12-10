@@ -29,22 +29,19 @@ export default function ReservationPolicySettings({ service }) {
     } catch (error) { setMessage(error.message); }
     finally { setBusy(false); }
   }
-  return <section className="ops-item"><h2>Reservations</h2>
-    {!policy ? <p>Loading settings…</p> : <form onSubmit={save}>
-      <label>Minimum advance notice (minutes)<input type="number" min="30" max="10080" required
-        value={policy.minimumNoticeMinutes} onChange={event => setPolicy({ ...policy, minimumNoticeMinutes: event.target.value })} /></label>
-      <label>Booking horizon (days)<input type="number" min="1" max="180" required
-        value={policy.bookingHorizonDays} onChange={event => setPolicy({ ...policy, bookingHorizonDays: event.target.value })} /></label>
-      <label>Driver schedule buffer (minutes)<input type="number" min="0" max="240" required
-        value={policy.bufferMinutes} onChange={event => setPolicy({ ...policy, bufferMinutes: event.target.value })} /></label>
-      {[
-        ['advanceReminderMinutes','Advance reminder'], ['reconfirmLeadMinutes','Driver reconfirmation before pickup'],
-        ['reconfirmResponseMinutes','Reconfirmation response window'], ['departureBufferMinutes','Departure travel buffer'],
-        ['pickupArrivalBufferMinutes','Pickup arrival buffer'], ['escalationLeadMinutes','Administration escalation before pickup'],
-      ].map(([name,label])=><label key={name}>{label} (minutes)<input type="number" min="0" max="10080" required
-        value={policy[name]} onChange={event=>setPolicy({...policy,[name]:event.target.value})}/></label>)}
-      <button disabled={busy}>Save reservation settings</button>
+  const groups=[
+    ['Booking rules','Control when reservations can be requested and scheduled.',[
+      ['minimumNoticeMinutes','Minimum advance notice','minutes',30,10080],['bookingHorizonDays','Booking horizon','days',1,180],['bufferMinutes','Driver schedule buffer','minutes',0,240]]],
+    ['Reminders and reconfirmation','Lead times are measured before scheduled pickup.',[
+      ['advanceReminderMinutes','Advance reminder','minutes',0,10080],['reconfirmLeadMinutes','Driver reconfirmation','minutes',0,10080],['reconfirmResponseMinutes','Reconfirmation response window','minutes',0,10080]]],
+    ['Departure and escalation','Allow time for travel, arrival and administrative intervention.',[
+      ['departureBufferMinutes','Departure travel buffer','minutes',0,10080],['pickupArrivalBufferMinutes','Pickup arrival buffer','minutes',0,10080],['escalationLeadMinutes','Administration escalation before pickup','minutes',0,10080]]],
+  ];
+  return <section className="ops-content-panel"><h2>Reservation settings</h2>
+    {!policy ? <p role={message?'alert':'status'}>{message||'Loading settings…'}</p> : <form onSubmit={save} className="ops-settings-form">
+      {groups.map(([title,help,fields])=><fieldset key={title}><legend>{title}</legend><p>{help}</p><div className="ops-settings-grid">{fields.map(([name,label,unit,min,max])=><label key={name}>{label}<span className="ops-field-unit">{unit}</span><input type="number" min={min} max={max} required value={policy[name]} onChange={event=>setPolicy({...policy,[name]:event.target.value})}/></label>)}</div></fieldset>)}
+      <div><button disabled={busy}>Save reservation settings</button></div>
     </form>}
-    {message && <p role="status">{message}</p>}
+    {policy&&message&&<p role="status">{message}</p>}
   </section>;
 }

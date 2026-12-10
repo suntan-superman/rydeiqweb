@@ -3,8 +3,9 @@ import Appearance from './Appearance';
 import { ReviewQueue } from './MyAccount';
 import SimulationPricing,{SettlementDetail} from './SimulationPricing';
 import LiveOperations from './LiveOperations';
-import PickupPolicySettings from './PickupPolicySettings';
-import ReservationPolicySettings from './ReservationPolicySettings';
+import SettingsWorkspace from './SettingsWorkspace';
+import AdminNavigation from './AdminNavigation';
+import {Diagnostic,pacific,stageLabel} from './AdminDisplay';
 import Financials from './Financials';
 import MarketplacePerformance from './MarketplacePerformance';
 import SystemHealth from './SystemHealth';
@@ -16,7 +17,7 @@ import React, { useEffect, useState } from "react";
 import { signOut } from "firebase/auth";
 import "./operations.css";
 
-const sections = [
+export const sections = [
   "Live Operations",
   "Overview",
   "Marketplace Performance",
@@ -160,8 +161,9 @@ const display = (v, k) => {
         .join(" / ") || "None recorded"
     );
   if (typeof v === "string" && /^\d{4}-\d\d-\d\dT/.test(v))
-    return new Date(v).toLocaleString();
-  return k === "status" || k === "decision" ? title(v) : String(v);
+    return pacific(v);
+  if(['name','driver','rider','bookingAccount','actualPassenger','vehicle'].includes(k)&&/^[A-Za-z0-9_-]{20,}$/.test(String(v)))return k==='vehicle'?'Vehicle unavailable':'Account unavailable';
+  return ['status','decision','accountStatus','profileStatus','verification','reservationReadiness','paymentReadiness','classification'].includes(k) ? stageLabel(v) : String(v);
 };
 const awaiting = (r) =>
   [
@@ -243,6 +245,7 @@ function Fields({ record, keys }) {
   const entries = keys.filter(
     (k) =>
       record[k] != null &&
+      !['id','owner','reference','verifiedVehicle','latitude','longitude'].includes(k) &&
       record[k] !== "" &&
       (!Array.isArray(record[k]) || record[k].length),
   );
@@ -260,6 +263,7 @@ function Fields({ record, keys }) {
   );
 }
 export default function WorkspaceAdmin({ service, canDesignate }) {
+  const [settingsTab,setSettingsTab]=useState('Pickup verification');
   const [data, setData] = useState(null),
     [view, V] = useState(blank),
     [mobile, M] = useState(false),
@@ -779,7 +783,9 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
           </>
         )}
         {notice && <p role="status">{notice}</p>}
-        {section !== 'Reservations' && <small>Record reference · {record.reference || record.id}</small>}
+        <Diagnostic id={record.reference||record.id}/>
+        {record.owner&&<Diagnostic id={record.owner} label="Related account identifier"/>}
+        {record.verifiedVehicle&&<Diagnostic id={record.verifiedVehicle} label="Vehicle identifier"/>}
       </article>
     );
   }
@@ -790,17 +796,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
           <img src="/images/anyryde.png" alt="" />
           AnyRyde
         </a>
-        <nav aria-label="Administration">
-          {sections.map((s) => (
-            <button
-              key={s}
-              aria-current={s === section ? "page" : undefined}
-              onClick={() => go(s)}
-            >
-              {title(s)}
-            </button>
-          ))}
-        </nav>
+        <AdminNavigation section={section} onNavigate={go}/>
       </aside>
       <div className="ops-main">
         <header className="ops-head">
@@ -827,7 +823,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
           </div>}
           {error && <p role="alert">{error}</p>}
           {section === 'Live Operations' && <LiveOperations service={service} navigate={(area, recordId) => go(area, 'all', recordId || null)} />}
-          {section === 'Financials' && <Financials service={service} />}
+          {section === 'Financials' && <Financials service={service} navigate={(area,recordId)=>go(area,'all',recordId||null)} />}
           {section === 'Marketplace Performance' && <MarketplacePerformance service={service} navigate={(area,recordId)=>go(area,'all',recordId||null)} />}
           {section === 'System Health' && <SystemHealth service={service} refresh={refresh} navigate={(area,recordId)=>go(area,'all',recordId||null)} />}
           {section === 'Insurance Exposure' && <RiskReporting service={service} refresh={refresh} navigate={(area,recordId)=>go(area,'all',recordId||null)} />}
@@ -835,8 +831,8 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
           {section === 'Communications' && <Communications service={service} initialDriverId={id} />}
           {section === 'Founding Drivers' && <FoundingDriversAdmin service={service} />}
           {needsOperations && !data && !error && <p role="status">Loading operations…</p>}
-          {data && needsOperations && section === 'Settings' && !id && <><PickupPolicySettings service={service} /><ReservationPolicySettings service={service} /></>}
-          {data && needsOperations &&
+          {data && needsOperations && section === 'Settings' && !id && <SettingsWorkspace service={service} tab={settingsTab} onTabChange={setSettingsTab}/>}
+          {data && needsOperations && (section!=='Settings'||id||settingsTab==='User accounts') &&
             (record ? (
               details()
             ) : section === "Overview" ? (

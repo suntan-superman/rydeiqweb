@@ -1,8 +1,8 @@
 import React, {useEffect, useState} from 'react';
 import {calculatePlan} from './financialPlanning';
+import {AccountName,Diagnostic,readable,pacific} from './AdminDisplay';
 
 const money = value => value == null ? 'Unavailable' : '$' + (Number(value) / 100).toFixed(2);
-const pacific = value => value ? new Date(value).toLocaleString('en-US',{timeZone:'America/Los_Angeles'}) : 'Unavailable';
 const escape = value => '"' + String(value ?? '').replace(/"/g, '""') + '"';
 function download(rows, name) {
   const columns = Object.keys(rows[0] || {});
@@ -11,7 +11,7 @@ function download(rows, name) {
   const link = document.createElement('a'); link.href = url; link.download = name; link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-export default function Financials({service}) {
+export default function Financials({service,navigate}) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [description, setDescription] = useState('');
@@ -72,6 +72,8 @@ export default function Financials({service}) {
     catch(e){setError(e.message);}finally{setBusy(false);}}
   if (!data) return <p role="status">{error || 'Loading financial records…'}</p>;
   const t = data.totals;
+  const rideSummary=id=><>{navigate?<button onClick={()=>navigate('Rides','simulation/'+id)}>{data.rideLabels?.[id]||'View ride details'}</button>:<span>{data.rideLabels?.[id]||'Ride details unavailable'}</span>}<Diagnostic id={id}/></>;
+  const driverName=id=>data.accountNames?.[id]||'Account unavailable';
   const visibleTransactions=data.transactions.filter(row=>mode==='all'||row.mode===mode);
   const planned=calculatePlan(plan);
   const alternatePlan=plan.alternateInsurance===''?null:calculatePlan({...plan,fixedInsurance:plan.alternateInsurance});
@@ -103,40 +105,40 @@ export default function Financials({service}) {
     <h2>Transactions and reconciliation</h2>
     <button onClick={()=>download(visibleTransactions,'anyryde-transactions.csv')}>Download transactions CSV</button>
     <div className="ops-table-wrap"><table><thead><tr><th>Ride</th><th>Mode</th><th>Status</th><th>Passenger total</th><th>Driver compensation</th><th>Platform fee</th></tr></thead><tbody>
-      {visibleTransactions.map(row=><tr key={row.id}><td>{row.id}</td><td>{row.mode === 'simulation' ? 'Simulation' : 'Stripe test'}</td><td>{row.status}</td><td>{money(row.amountCents)}</td><td>{money(row.payoutCents)}</td><td>{money(row.platformFeeCents)}</td></tr>)}
+      {visibleTransactions.map(row=><tr key={row.id}><td>{rideSummary(row.id)}</td><td>{row.mode === 'simulation' ? 'Simulation' : 'Stripe test'}</td><td>{readable(row.status)}</td><td>{money(row.amountCents)}</td><td>{money(row.payoutCents)}</td><td>{money(row.platformFeeCents)}</td></tr>)}
     </tbody></table></div>
     <h2>Driver test balances and payouts</h2>
     <p>Stripe test balances are snapshots. A test payout is not a bank deposit.</p>
     <div><button disabled={busy} onClick={syncBalances}>Refresh Stripe test balances</button>{' '}
       <button onClick={()=>download(data.driverPayouts,'anyryde-test-payouts.csv')}>Download payout CSV</button></div>
     <div className="ops-table-wrap"><table><thead><tr><th>Driver</th><th>Stripe account</th><th>Onboarding</th><th>Transfers</th><th>Test payouts</th><th>Checked</th></tr></thead><tbody>
-      {(data.driverAccounts || []).map(row=><tr key={row.driverId}><td>{row.driverId}</td><td>{row.accountId}</td>
+      {(data.driverAccounts || []).map(row=><tr key={row.driverId}><td><AccountName id={row.driverId} names={data.accountNames} onOpen={navigate?()=>navigate('Drivers',row.driverId):undefined}/></td><td>Stripe sandbox account<Diagnostic id={row.accountId}/></td>
         <td>{row.status === 'ready' ? 'Ready' : row.status === 'onboarding' ? 'Incomplete' : 'Not checked'}</td>
-        <td>{row.transfers}</td><td>{row.payoutsEnabled ? 'Enabled' : 'Unavailable'}</td>
-        <td>{row.checkedAt ? new Date(row.checkedAt).toLocaleString() : 'Refresh to check'}</td></tr>)}
+        <td>{readable(row.transfers)}</td><td>{row.payoutsEnabled ? 'Enabled' : 'Unavailable'}</td>
+        <td>{row.checkedAt ? pacific(row.checkedAt) : 'Refresh to check'}</td></tr>)}
     </tbody></table></div>
     <div className="ops-table-wrap"><table><thead><tr><th>Driver</th><th>Available</th><th>Pending</th><th>Updated</th></tr></thead><tbody>
-      {data.driverBalances.map(row=><tr key={row.driverId}><td>{row.driverId}</td><td>{money(row.availableCents)}</td><td>{money(row.pendingCents)}</td><td>{row.updatedAt?new Date(row.updatedAt).toLocaleString():'Not refreshed'}</td></tr>)}
+      {data.driverBalances.map(row=><tr key={row.driverId}><td><AccountName id={row.driverId} names={data.accountNames} onOpen={navigate?()=>navigate('Drivers',row.driverId):undefined}/></td><td>{money(row.availableCents)}</td><td>{money(row.pendingCents)}</td><td>{row.updatedAt?pacific(row.updatedAt):'Not refreshed'}</td></tr>)}
     </tbody></table></div>
     <div className="ops-expense-form"><label>Driver<select value={payoutDriver} onChange={e=>setPayoutDriver(e.target.value)}><option value="">Choose…</option>
-      {data.driverBalances.map(row=><option key={row.driverId} value={row.driverId}>{row.driverId} · {money(row.availableCents)} available</option>)}</select></label>
+      {data.driverBalances.map(row=><option key={row.driverId} value={row.driverId}>{driverName(row.driverId)} · {money(row.availableCents)} available</option>)}</select></label>
       <label>Test payout ($)<input type="number" min="1" step="0.01" value={payoutAmount} onChange={e=>setPayoutAmount(e.target.value)} /></label>
       <button disabled={busy||!payoutDriver||!payoutAmount} onClick={()=>setConfirmPayout(true)}>Create test payout</button></div>
     {confirmPayout && <div role="alertdialog" className="ops-financial-metric"><strong>Confirm Stripe test payout</strong>
       <p>Send {money(Math.round(Number(payoutAmount)*100))} from the selected driver's test balance? No real bank deposit occurs.</p>
       <button onClick={makePayout}>Confirm</button><button onClick={()=>setConfirmPayout(false)}>Cancel</button></div>}
     <div className="ops-table-wrap"><table><thead><tr><th>Payout</th><th>Driver</th><th>Amount</th><th>Status</th></tr></thead><tbody>
-      {data.driverPayouts.map(row=><tr key={row.id}><td>{row.id}</td><td>{row.driverId}</td><td>{money(row.amountCents)}</td><td>{row.status}</td></tr>)}
+      {data.driverPayouts.map(row=><tr key={row.id}><td>Test payout<Diagnostic id={row.id}/></td><td><AccountName id={row.driverId} names={data.accountNames} onOpen={navigate?()=>navigate('Drivers',row.driverId):undefined}/></td><td>{money(row.amountCents)}</td><td>{readable(row.status)}</td></tr>)}
     </tbody></table></div>
     </>}
     {tab==='Reconciliation' && <>
       <h2>Read-only reconciliation</h2>
       <p>Checks the bounded ledger against completed rides, accepted fare snapshots, payment records and driver earnings. Stripe provider verification is requested explicitly and never changes a payment.</p>
       <button disabled={busy} onClick={verifyStripe}>Verify latest 20 captured rides with Stripe</button>
-      {stripeCheck && <p>Stripe verified {stripeCheck.checks.length} transactions at {pacific(stripeCheck.checkedAt)} Pacific. {stripeCheck.checks.filter(row=>row.differences.length).length} provider discrepancies.</p>}
+      {stripeCheck && <p>Stripe verified {stripeCheck.checks.length} transactions at {pacific(stripeCheck.checkedAt)}. {stripeCheck.checks.filter(row=>row.differences.length).length} provider discrepancies.</p>}
       <button onClick={()=>download(data.reconciliation||[],'anyryde-reconciliation.csv')}>Download reconciliation CSV</button>
-      <div className="ops-table-wrap"><table><thead><tr><th>Ride</th><th>Severity</th><th>Issue</th><th>Details</th></tr></thead><tbody>{(data.reconciliation||[]).map((row,index)=><tr key={row.rideId+'-'+row.type+'-'+index}><td>{row.rideId}</td><td>{row.severity}</td><td>{row.type}</td><td>{row.detail}</td></tr>)}</tbody></table></div>
-      {stripeCheck && <div className="ops-table-wrap"><table><thead><tr><th>Ride</th><th>PaymentIntent</th><th>Charge</th><th>Transfer</th><th>Stripe result</th></tr></thead><tbody>{stripeCheck.checks.map(row=><tr key={row.rideId}><td>{row.rideId}</td><td>{row.intentId}</td><td>{row.chargeId||'Unavailable'}</td><td>{row.transferId||'Unavailable'}</td><td>{row.differences.length?row.differences.join('; '):'Matched'}</td></tr>)}</tbody></table></div>}
+      <div className="ops-table-wrap"><table><thead><tr><th>Ride</th><th>Severity</th><th>Issue</th><th>Details</th></tr></thead><tbody>{(data.reconciliation||[]).map((row,index)=><tr key={row.rideId+'-'+row.type+'-'+index}><td>{rideSummary(row.rideId)}</td><td>{readable(row.severity)}</td><td>{readable(row.type)}</td><td>{row.detail}</td></tr>)}</tbody></table></div>
+      {stripeCheck && <div className="ops-table-wrap"><table><thead><tr><th>Ride</th><th>Authorization</th><th>Captured payment</th><th>Connected-account transfer</th><th>Stripe result</th></tr></thead><tbody>{stripeCheck.checks.map(row=><tr key={row.rideId}><td>{rideSummary(row.rideId)}</td><td>{readable(row.status)}<Diagnostic id={row.intentId}/></td><td>Stripe sandbox charge<Diagnostic id={row.chargeId}/></td><td>{row.transferId?'Recorded transfer':'Unavailable'}<Diagnostic id={row.transferId}/></td><td>{row.differences.length?row.differences.join('; '):'Matched'}</td></tr>)}</tbody></table></div>}
     </>}
     {tab==='Operating expenses' && <>
     <h2>Operating expense register</h2>

@@ -90,7 +90,9 @@ async function handle(input, auth) {
     earnings:earningRows.filter(row=>selectedIds.has(row.id)),transactions:selectedTransactions});
   const calculated=totals({transactions:selectedTransactions,simulated:selectedSimulated,expenses:selectedExpenses,
     communications:selectedCommunications});
-  return {transactions:[...selectedTransactions,...selectedSimulated],expenses:selectedExpenses,
+  const accountNames=await require('./adminDisplayNames').namesFor([...driverAccounts,...driverBalances,...driverPayouts,...selectedTransactions,...selectedSimulated].map(row=>row.driverId));
+  const rideLabels=Object.fromEntries(selectedRides.map(row=>[row.id,[row.pickup,row.dropoff].filter(Boolean).join(' → ')||null]));
+  return {accountNames,rideLabels,transactions:[...selectedTransactions,...selectedSimulated],expenses:selectedExpenses,
     driverBalances,driverPayouts,driverAccounts,reconciliation:issues,
     totals:calculated,incompleteExpenses:true,
     period:period ? {from:period.from,to:period.to} : null,

@@ -1,4 +1,5 @@
 import React,{useEffect,useMemo,useState} from 'react';
+import {AccountName,Diagnostic,stageLabel,readable} from './AdminDisplay';
 
 const date=value=>value?new Date(value).toLocaleString('en-US',{timeZone:'America/Los_Angeles',dateStyle:'medium',timeStyle:'short'}):'Unavailable';
 const pacificDay=value=>{
@@ -31,7 +32,7 @@ export default function ReliabilityAdmin({service,refresh,navigate}){
       const day=pacificDay(at);
       if(from&&(!day||day<from))return false;
       if(to&&(!day||day>to))return false;
-      return !search||JSON.stringify(record).toLowerCase().includes(search.toLowerCase());
+      return !search||JSON.stringify([record,...['actorId','authorId','targetId','riderId','driverId'].map(key=>data.accountNames?.[record[key]])]).toLowerCase().includes(search.toLowerCase());
     };
     return {cancellations:data.cancellations.filter(r=>match(r,r.createdAtMs)),
       ratings:data.ratings.filter(r=>match(r,r.submittedAtMs)),
@@ -40,6 +41,8 @@ export default function ReliabilityAdmin({service,refresh,navigate}){
   async function act(op,payload){setBusy(true);try{await service.call({op,...payload});setRevision(n=>n+1);setSelected(null);setNote('');setError('');}catch(e){setError(e.message);}finally{setBusy(false);}}
   if(!data)return <p role={error?'alert':'status'}>{error||'Loading reliability records…'}</p>;
   const cancellations=filtered.cancellations,ratings=filtered.ratings;
+  const accountNames=data.accountNames||{};
+  const rideLink=id=><><button onClick={()=>navigate('Rides','simulation/'+id)}>{data.rides.find(ride=>ride.id===id)?.label||'View ride details'}</button><Diagnostic id={id}/></>;
   const completed=filtered.rides.filter(r=>r.status==='completed').length;
   const attributable=cancellations.filter(r=>r.attributable).length;
   const ratingAverage=ratings.filter(r=>r.released&&!r.excluded);
@@ -80,20 +83,20 @@ export default function ReliabilityAdmin({service,refresh,navigate}){
     </div>
     {error&&<p role="alert">{error}</p>}
     {(data.truncated.cancellations||data.truncated.ratings||data.truncated.rides)&&<p role="status">Record limit reached. Counts and export may be incomplete.</p>}
-    <details><summary>Reason and stage breakdown</summary><p>Reasons: {reasonCounts.map(([k,v])=>`${k} (${v})`).join(' · ')||'No records'}</p><p>Stages: {stageCounts.map(([k,v])=>`${k} (${v})`).join(' · ')||'No records'}</p></details>
+    <details><summary>Reason and stage breakdown</summary><p>Reasons: {reasonCounts.map(([k,v])=>`${k} (${v})`).join(' · ')||'No records'}</p><p>Stages: {stageCounts.map(([k,v])=>`${stageLabel(k)} (${v})`).join(' · ')||'No records'}</p></details>
     <details><summary>Review thresholds</summary><div className="ops-marketplace-filters">
       {['monitor','flag','priority'].map(key=><label key={key}>{key}<input type="number" min="0" max="100" step="1" value={Math.round(policy[key]*100)} onChange={e=>setPolicy(p=>({...p,[key]:Number(e.target.value)/100}))}/>%</label>)}
       <label>Minimum eligible outcomes<input type="number" min="1" value={policy.minimumEligible} onChange={e=>setPolicy(p=>({...p,minimumEligible:Number(e.target.value)}))}/></label>
       <button disabled={busy} onClick={()=>act('ratingPolicySave',{policy})}>Save thresholds</button>
     </div><p>Thresholds flag accounts for review only; they do not restrict rides.</p></details>
     <h2>Accounts for review</h2>
-    {flags.length===0?<p>No accounts meet the configured review thresholds in this record window.</p>:<div className="ops-table-wrap"><table className="ops-table"><thead><tr><th>Account</th><th>Eligible outcomes</th><th>Rate</th><th>Indicator</th></tr></thead><tbody>{flags.map(row=><tr key={row.role+row.id}><td><button onClick={()=>navigate(row.role==='driver'?'Drivers':'Riders',row.id)}>{row.role} · {row.id}</button></td><td>{row.eligible}</td><td>{(row.rate*100).toFixed(1)}%</td><td>{row.rate>policy.priority?'Priority review':row.rate>policy.flag?'Flag':'Monitor'}</td></tr>)}</tbody></table></div>}
+    {flags.length===0?<p>No accounts meet the configured review thresholds in this record window.</p>:<div className="ops-table-wrap"><table className="ops-table"><thead><tr><th>Account</th><th>Eligible outcomes</th><th>Rate</th><th>Indicator</th></tr></thead><tbody>{flags.map(row=><tr key={row.role+row.id}><td><AccountName id={row.id} names={accountNames} onOpen={()=>navigate(row.role==='driver'?'Drivers':'Riders',row.id)}/><small>{readable(row.role)}</small></td><td>{row.eligible}</td><td>{(row.rate*100).toFixed(1)}%</td><td>{row.rate>policy.priority?'Priority review':row.rate>policy.flag?'Flag':'Monitor'}</td></tr>)}</tbody></table></div>}
     <h2>Cancellations</h2>
-    {cancellations.length===0?<p>No cancellation events in this view.</p>:<div className="ops-table-wrap"><table className="ops-table"><thead><tr><th>Date</th><th>Ride</th><th>Participant</th><th>Reason</th><th>Classification</th><th>Review</th></tr></thead><tbody>{cancellations.map(r=><tr key={r.id}><td>{date(r.createdAtMs)}</td><td><button onClick={()=>navigate('Rides',r.rideId)}>{r.rideId}</button></td><td>{r.actorRole} · {r.actorId}</td><td>{r.reasonLabel}</td><td>{r.classification}</td><td><button onClick={()=>{setSelected({type:'cancellation',...r});setNote('');}}>Review</button></td></tr>)}</tbody></table></div>}
+    {cancellations.length===0?<p>No cancellation events in this view.</p>:<div className="ops-table-wrap"><table className="ops-table"><thead><tr><th>Date</th><th>Participant</th><th>Role</th><th>Reason</th><th>Ride stage</th><th>Review status</th><th>Actions</th></tr></thead><tbody>{cancellations.map(r=><tr key={r.id}><td>{date(r.createdAtMs)}</td><td><AccountName id={r.actorId} names={accountNames} onOpen={()=>navigate(r.actorRole==='driver'?'Drivers':'Riders',r.actorId)}/></td><td>{readable(r.actorRole)}</td><td>{r.reasonLabel}</td><td>{stageLabel(r.classification)}</td><td>{readable(r.reviewStatus)}</td><td>{rideLink(r.rideId)}<button onClick={()=>{setSelected({type:'cancellation',...r});setNote('');}}>Review</button></td></tr>)}</tbody></table></div>}
     <h2>Ratings</h2>
-    {ratings.length===0?<p>No ratings in this view.</p>:<div className="ops-table-wrap"><table className="ops-table"><thead><tr><th>Date</th><th>Ride</th><th>From</th><th>To</th><th>Rating</th><th>Status</th><th>Action</th></tr></thead><tbody>{ratings.map(r=><tr key={r.id}><td>{date(r.submittedAtMs)}</td><td>{r.rideId}</td><td>{r.authorRole} · {r.authorId}</td><td>{r.targetRole} · {r.targetId}</td><td>{r.stars} ★</td><td>{r.excluded?'Excluded':r.released?'Published':'Pending'}</td><td><button onClick={()=>{setSelected({type:'rating',...r});setNote('');}}>Moderate</button></td></tr>)}</tbody></table></div>}
-    {selected&&<div className="ops-item" role="dialog" aria-modal="true" aria-label="Reliability review"><button onClick={()=>setSelected(null)}>Close</button><h2>{selected.type==='rating'?'Rating moderation':'Cancellation review'}</h2>
-      <p>Ride {selected.rideId}</p><p>{selected.type==='rating'?`${selected.stars} stars · ${selected.tags.join(', ')||'No tags'}`:`${selected.reasonLabel} · ${selected.classification}`}</p>
+    {ratings.length===0?<p>No ratings in this view.</p>:<div className="ops-table-wrap"><table className="ops-table"><thead><tr><th>Date</th><th>Ride</th><th>From</th><th>To</th><th>Rating</th><th>Status</th><th>Action</th></tr></thead><tbody>{ratings.map(r=><tr key={r.id}><td>{date(r.submittedAtMs)}</td><td>{rideLink(r.rideId)}</td><td><AccountName id={r.authorId} names={accountNames} onOpen={()=>navigate(r.authorRole==='driver'?'Drivers':'Riders',r.authorId)}/><small>{readable(r.authorRole)}</small></td><td><AccountName id={r.targetId} names={accountNames} onOpen={()=>navigate(r.targetRole==='driver'?'Drivers':'Riders',r.targetId)}/><small>{readable(r.targetRole)}</small></td><td>{r.stars} ★</td><td>{r.excluded?'Excluded':r.released?'Published':'Pending'}</td><td><button onClick={()=>{setSelected({type:'rating',...r});setNote('');}}>Moderate</button></td></tr>)}</tbody></table></div>}
+    {selected&&<div className="ops-content-panel" role="dialog" aria-modal="true" aria-label="Reliability review"><button onClick={()=>setSelected(null)}>Close</button><h2>{selected.type==='rating'?'Rating moderation':'Cancellation review'}</h2>
+      <div>{rideLink(selected.rideId)}</div><p>{selected.type==='rating'?`${selected.stars} stars · ${selected.tags.join(', ')||'No tags'}`:`${selected.reasonLabel} · ${stageLabel(selected.classification)}`}</p>
       {selected.comment&&<p>Private comment: {selected.comment}</p>}
       {selected.type==='cancellation'&&<label>Decision<select value={decision} onChange={e=>setDecision(e.target.value)}><option value="exempt">Exempt</option><option value="attributable">Participant attributable</option><option value="confirmed_no_show">Confirmed no-show</option><option value="dismissed">Dismissed</option></select></label>}
       <label>Administrative note<textarea value={note} onChange={e=>setNote(e.target.value)} /></label>
@@ -113,10 +116,10 @@ export function ReliabilityRecord({service,uid,role,onOpen}){
   const attributed=cancellations.filter(r=>r.attributable).length;
   const ratings=data.ratings.filter(r=>r.targetId===uid&&r.targetRole===role&&r.released&&!r.excluded);
   const eligible=completed+attributed;
-  return <section className="ops-item"><h3>Ratings and reliability</h3>
+  return <section className="ops-content-panel"><h3>Ratings and reliability</h3>
     <p>{ratings.length?`${(ratings.reduce((n,r)=>n+r.stars,0)/ratings.length).toFixed(1)} stars from ${ratings.length} published ratings`:'No published ratings'} · {completed} completed rides</p>
     <p>{eligible>=data.policy.minimumEligible?`${(attributed/eligible*100).toFixed(1)}% attributable cancellation rate`:'Insufficient history for a cancellation rate'} · {attributed} attributable cancellations</p>
-    {cancellations.slice(0,5).map(r=><p key={r.id}>{date(r.createdAtMs)} · {r.reasonLabel} · {r.classification} · {r.reviewStatus==='reviewed'?'Reviewed':'Awaiting review'}</p>)}
+    {cancellations.slice(0,5).map(r=><p key={r.id}>{date(r.createdAtMs)} · {r.reasonLabel} · {stageLabel(r.classification)} · {r.reviewStatus==='reviewed'?'Reviewed':'Awaiting review'}</p>)}
     <button onClick={onOpen}>Open reliability review</button>
     {(data.truncated.cancellations||data.truncated.ratings||data.truncated.rides)&&<p>Record limit reached; historical totals may be incomplete.</p>}
   </section>;

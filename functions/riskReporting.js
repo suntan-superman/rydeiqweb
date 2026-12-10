@@ -143,7 +143,7 @@ async function handle(input,workspace){
   for(let start=0;start<drivers.length;start+=10){const batches=await Promise.all(drivers.slice(start,start+10).map(async driver=>{
     const list=await db.collection(`accountFleet/${driver.id}/vehicles`).limit(11).get();
     if(list.size>10)fleetTruncated=true;
-    return list.docs.slice(0,10).map(doc=>({id:doc.id,providerId:driver.id,status:doc.get('status')}));
+    return list.docs.slice(0,10).map(doc=>({id:doc.id,providerId:driver.id,status:doc.get('status'),label:doc.get('label')||null}));
   }));vehicles.push(...batches.flat());}
   const result=report({rides:rows(0),drivers,applications,vehicles,cancellations:rows(3),
     incidents:rows(4),dates,mode,truncated:providerIds.length>100||fleetTruncated||snapshots.some((r,i)=>r.status==='fulfilled'&&r.value.size>(i===1||i===2?100:500)),
@@ -157,6 +157,8 @@ async function handle(input,workspace){
   if(result.unavailable.includes('incidents')){result.reliability.reportedIncidents=null;result.reliability.incidentsByCategory={};result.reliability.incidentStatuses={};}
   if(result.unavailable.includes('cancellations')){result.reliability.driverCancellations=null;result.reliability.riderCancellations=null;result.reliability.driverCancellationRate=null;result.reliability.riderCancellationRate=null;}
   if(mode==='commercial')result.unavailable.push('Commercial exposure: no approved commercial source is connected');
+  result.accountNames=Object.fromEntries(drivers.map(driver=>[driver.id,driver.publicName||applications.find(row=>row.id===driver.id)?.webApplication?.fields?.name||null]));
+  result.vehicleLabels=Object.fromEntries(vehicles.map(car=>[car.providerId+':'+car.id,car.label]));
   return result;
 }
 module.exports={handle,report,unionHours};

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import DriverConversation from './DriverConversation';
+import {pacific} from './AdminDisplay';
 import './liveOperations.css';
 
 const BAKERSFIELD = { lat: 35.3733, lng: -119.0187 };
@@ -169,13 +170,13 @@ export default function LiveOperations({ service, navigate }) {
   return <div className={`ops-live ${expanded ? 'ops-live-expanded' : ''}`} ref={panel}>
     <div className="ops-live-toolbar"><div><h2>Live Operations</h2><p>Driver positions update while their app is open and online.</p></div><button onClick={toggleFull}>{expanded ? 'Exit full screen' : 'Full screen'}</button></div>
     <div className="ops-live-stats">{Object.entries(counts).map(([name, value]) => <div key={name}><strong>{value}</strong><span>{name === 'online' ? 'Online reporting' : name === 'active' ? 'On a ride' : name === 'stale' ? 'Stale location' : 'Available'}</span></div>)}</div>
-    {reservationAlerts.some(item=>item.status!=='ready')&&<div className="ops-item" role="status">
+    {reservationAlerts.some(item=>item.status!=='ready')&&<div className="ops-content-panel" role="status">
       <strong>Upcoming reservations needing attention</strong>
       {reservationAlerts.filter(item=>item.status!=='ready').map(item=><button key={item.id}
-        onClick={()=>setSelectedReservation(item)}>{item.rider} · {new Date(item.pickupAtMs).toLocaleString()} · {item.reasons.join(' ')||item.status.replaceAll('_',' ')}</button>)}
+        onClick={()=>setSelectedReservation(item)}>{item.rider} · {pacific(item.pickupAtMs)} · {item.reasons.join(' ')||item.status.replaceAll('_',' ')}</button>)}
     </div>}
-    {selectedReservation&&<div className="ops-item"><button onClick={()=>setSelectedReservation(null)}>Close reservation</button>
-      <h3>{selectedReservation.rider} · {new Date(selectedReservation.pickupAtMs).toLocaleString()}</h3>
+    {selectedReservation&&<div className="ops-content-panel"><button onClick={()=>setSelectedReservation(null)}>Close reservation</button>
+      <h3>{selectedReservation.rider} · {pacific(selectedReservation.pickupAtMs)}</h3>
       <p>{selectedReservation.pickup} → {selectedReservation.destination}</p>
       <p>Driver: {selectedReservation.driver} · Payment: {selectedReservation.paymentReadiness.replaceAll('_',' ')} · Reconfirmation: {selectedReservation.driverReconfirmation.replaceAll('_',' ')}</p>
       {selectedReservation.reasons.map(reason=><p key={reason}>{reason}</p>)}

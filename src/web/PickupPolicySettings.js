@@ -18,8 +18,8 @@ export default function PickupPolicySettings({ service }) {
     } catch (error) { setMessage(error.message); }
     finally { setBusy(false); }
   }
-  return <section className="ops-item"><h2>Pickup verification</h2>
-    {!policy ? <p>Loading settings…</p> : <form onSubmit={save}>
+  return <section className="ops-content-panel"><h2>Pickup verification</h2>
+    {!policy ? <p>Loading settings…</p> : <form onSubmit={save} className="ops-settings-form">
       <label>Distance requiring explicit pickup confirmation (feet)
         <input type="number" min="100" max="5280" step="1" required value={policy.thresholdFeet}
           onChange={event => setPolicy(previous => ({ ...previous, thresholdFeet: event.target.value }))} />
