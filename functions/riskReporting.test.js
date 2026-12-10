@@ -24,3 +24,12 @@ test('reports contain no passenger street address or communications',()=>{
   assert.equal(JSON.stringify(result).includes('secret street'),false);
   assert.equal(JSON.stringify(result).includes('private-user'),false);
 });
+test('clips assigned intervals and keeps simulation override distinct from credential approval',()=>{
+  const value=report({rides:[{id:'r',simulated:true,driverId:'d',status:'completed',enRouteAt:hour,completedAt:hour*4}],
+    drivers:[{id:'d',vehicleId:'v',managedVehicles:{v:true},testVehicleOverride:{vehicleId:'v'}}],applications:[],vehicles:[{id:'v',providerId:'d'}],
+    cancellations:[],incidents:[],dates:{start:hour*2,end:hour*3,from:'a',to:'b'},mode:'simulation'});
+  assert.equal(value.hours.assigned,1);
+  const insurance=value.credentials.find(row=>row.type==='insurance');
+  assert.equal(insurance.status,'missing');
+  assert.equal(insurance.simulationOverride,true);
+});
