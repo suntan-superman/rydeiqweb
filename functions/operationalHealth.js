@@ -38,17 +38,19 @@ async function functionMetrics(now, threshold) {
   try {
     const credential = admin.app().options.credential;
     const token = await credential.getAccessToken();
-    const params = new URLSearchParams({
-      filter: 'metric.type="cloudfunctions.googleapis.com/function/execution_count" AND resource.labels.function_name="webWorkspace"',
-      'interval.startTime': new Date(now - 30 * 60000).toISOString(),
-      'interval.endTime': new Date(now).toISOString(), view: 'FULL', pageSize: '100',
-    });
-    const response = await fetch(`https://monitoring.googleapis.com/v3/projects/ryde-9d4bf/timeSeries?${params}`, {
-      headers: { Authorization: `Bearer ${token.access_token}` }, signal: AbortSignal.timeout(5000),
-    });
-    if (!response.ok) return { state: 'unavailable', detail: `Cloud Monitoring returned HTTP ${response.status}` };
-    const payload = await response.json();
-    const series = payload.timeSeries || [];
+    const read = async type => {
+      const params = new URLSearchParams({
+        filter: `metric.type="cloudfunctions.googleapis.com/function/${type}" AND resource.labels.function_name="webWorkspace"`,
+        'interval.startTime': new Date(now - 30 * 60000).toISOString(),
+        'interval.endTime': new Date(now).toISOString(), view: 'FULL', pageSize: '100',
+      });
+      const response = await fetch(`https://monitoring.googleapis.com/v3/projects/ryde-9d4bf/timeSeries?${params}`, {
+        headers: { Authorization: `Bearer ${token.access_token}` }, signal: AbortSignal.timeout(5000),
+      });
+      if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { code: `HTTP ${response.status}` });
+      return (await response.json()).timeSeries || [];
+    };
+    const [series, durations] = await Promise.all([read('execution_count'), read('execution_times')]);
     if (!series.length) return { state: 'unverified', detail: 'No webWorkspace execution series in the last 30 minutes' };
     const buckets = [0,0,0,0,0,0], errors = [0,0,0,0,0,0];
     for (const line of series) for (const point of line.points || []) {
@@ -60,9 +62,16 @@ async function functionMetrics(now, threshold) {
       if (line.metric?.labels?.status !== 'ok') errors[bucket] += count;
     }
     const baseline = buckets.slice(1).reduce((a,b) => a+b, 0) / 5;
+    let durationCount = 0, durationNanoseconds = 0;
+    for (const line of durations) for (const point of line.points || []) {
+      const distribution = point.value?.distributionValue;
+      durationCount += Number(distribution?.count || 0);
+      durationNanoseconds += Number(distribution?.mean || 0) * Number(distribution?.count || 0);
+    }
+    const averageLatencyMs = durationCount ? Math.round(durationNanoseconds / durationCount / 1e6) : null;
     const trigger = Math.max(threshold.minimumCalls, baseline * threshold.baselineMultiplier);
     const spike = buckets[0] >= trigger;
-    return { state: spike || errors[0] > 0 ? 'degraded' : 'healthy', detail: `${buckets[0]} calls and ${errors[0]} errors in the latest five-minute bucket; prior five-bucket average ${baseline.toFixed(1)}`, buckets, errors, spike, baseline, trigger };
+    return { state: spike || errors[0] > 0 ? 'degraded' : 'healthy', detail: `${buckets[0]} calls and ${errors[0]} errors in the latest five-minute bucket; prior five-bucket average ${baseline.toFixed(1)}`, buckets, errors, spike, baseline, trigger, averageLatencyMs };
   } catch (error) { return { state: 'unavailable', detail: `Cloud Monitoring query unavailable (${error.code || error.name || 'unknown'})` }; }
 }
 
@@ -115,7 +124,8 @@ async function snapshot(workspace) {
     { name: 'Expo push submissions', state: unavailable.includes('push') ? 'unavailable' : push.some(p => p.status === 'failed') ? 'degraded' : push.length ? 'healthy' : 'unverified', detail: `${push.length} recent events sampled; receipt delivery is not verified` },
     { name: 'Bakersfield fuel prices', state: unavailable.includes('fuel') ? 'unavailable' : fuel?.status === 'failed' ? 'degraded' : fuel?.retrievedAt && now - ms(fuel.retrievedAt) > 72 * 3600000 ? 'stale' : fuel?.retrievedAt ? 'healthy' : 'unverified', detail: fuel?.retrievedAt ? `Last refreshed ${new Date(ms(fuel.retrievedAt)).toISOString()}` : 'No cached fuel sample' },
     { name: 'webWorkspace invocation volume and errors', ...metrics },
-    ...['Cloud Function response times', 'Firebase usage', 'Google Maps errors', 'Twilio voice errors', 'EPA lookup failures', 'Scheduled function executions'].map(name => ({ name, state: 'unavailable', detail: 'Metric is not yet connected to this workspace' })),
+    { name: 'webWorkspace response time', state: metrics.averageLatencyMs != null ? 'healthy' : metrics.state === 'unavailable' ? 'unavailable' : 'unverified', detail: metrics.averageLatencyMs != null ? `${metrics.averageLatencyMs} ms mean over observed executions` : 'No execution time sample in the last 30 minutes' },
+    ...['Firebase usage', 'Google Maps errors', 'Twilio voice errors', 'EPA lookup failures', 'Scheduled function executions'].map(name => ({ name, state: 'unavailable', detail: 'Metric is not yet connected to this workspace' })),
   ];
   const alerts = (await store.collection('operationalAlerts').orderBy('latestAt', 'desc').limit(LIMITS.alerts).get()).docs.map(d => ({ id: d.id, ...d.data() }));
   const value = { observedAt: now, limits: LIMITS, unavailable, services, exceptions, alerts, metrics, threshold, samples: { rides: rides.length, transactions: transactions.length, webhooks: webhooks.length, push: push.length, presence: presence.length } };
