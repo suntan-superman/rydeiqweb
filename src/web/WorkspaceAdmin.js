@@ -7,6 +7,7 @@ import PickupPolicySettings from './PickupPolicySettings';
 import ReservationPolicySettings from './ReservationPolicySettings';
 import Financials from './Financials';
 import MarketplacePerformance from './MarketplacePerformance';
+import SystemHealth from './SystemHealth';
 import ReliabilityAdmin,{ReliabilityRecord} from './ReliabilityAdmin';
 import Communications from './Communications';
 import FoundingDriversAdmin from './FoundingDriversAdmin';
@@ -18,6 +19,7 @@ const sections = [
   "Live Operations",
   "Overview",
   "Marketplace Performance",
+  "System Health",
   "Applications",
   "Reviews",
   "Drivers",
@@ -273,7 +275,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
   const [readinessFilter,setReadinessFilter]=useState('all');
   const [driverTab, setDriverTab] = useState("Overview");
   const [preview, setPreview] = useState(null);
-  const needsOperations = !['Live Operations','Financials','Communications','Marketplace Performance','Founding Drivers','Reliability'].includes(view.section);
+  const needsOperations = !['Live Operations','Financials','Communications','Marketplace Performance','System Health','Founding Drivers','Reliability'].includes(view.section);
   useEffect(() => {
     if (!needsOperations) return;
     let active = true;
@@ -825,6 +827,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
           {section === 'Live Operations' && <LiveOperations service={service} navigate={(area, recordId) => go(area, 'all', recordId || null)} />}
           {section === 'Financials' && <Financials service={service} />}
           {section === 'Marketplace Performance' && <MarketplacePerformance service={service} navigate={(area,recordId)=>go(area,'all',recordId||null)} />}
+          {section === 'System Health' && <SystemHealth service={service} refresh={refresh} navigate={(area,recordId)=>go(area,'all',recordId||null)} />}
           {section === 'Reliability' && <ReliabilityAdmin service={service} refresh={refresh} navigate={(area,recordId)=>go(area,'all',recordId||null)} />}
           {section === 'Communications' && <Communications service={service} initialDriverId={id} />}
           {section === 'Founding Drivers' && <FoundingDriversAdmin service={service} />}

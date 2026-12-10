@@ -648,6 +648,8 @@ async function handle(input, context, workspace) {
   if (!authorized) fail("permission-denied", "Administrator access required.");
   if (input.op === 'marketplacePerformance')
     return require('./marketplaceAnalytics').handle(input, workspace);
+  if (['systemHealth', 'systemHealthThreshold', 'systemHealthAcknowledge', 'systemHealthResolve'].includes(input.op))
+    return require('./operationalHealth').handle(input, context, workspace);
   if (input.op === 'operationsStartReplacement') {
     if (typeof input.rideId !== 'string' || !/^[A-Za-z0-9_-]{8,128}$/.test(input.rideId) ||
         typeof input.reason !== 'string' || input.reason.trim().length < 5 || input.reason.length > 300)
