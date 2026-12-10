@@ -648,6 +648,7 @@ async function handle(input, context, workspace) {
   if (!authorized) fail("permission-denied", "Administrator access required.");
   if (input.op === 'marketplacePerformance')
     return require('./marketplaceAnalytics').handle(input, workspace);
+  if (input.op === 'riskReporting') return require('./riskReporting').handle(input, workspace);
   if (['systemHealth', 'systemHealthThreshold', 'systemHealthAcknowledge', 'systemHealthResolve'].includes(input.op))
     return require('./operationalHealth').handle(input, context, workspace);
   if (input.op === 'operationsStartReplacement') {

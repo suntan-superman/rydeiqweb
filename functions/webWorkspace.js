@@ -175,7 +175,7 @@ async function handle(
   if (op === 'notificationToken') return require('./notificationDelivery').register(input, context, workspace);
   if (typeof op==='string' && op.startsWith('account')) return require('./accountManagement').manage(input,context.auth,workspace);
   if (['feeRead','feeDraft','feePublish','feeAdjustment','feeDriver','feeRide','pilotMetrics','driverFeeProgress'].includes(op)) return require('./feeOperations').handle(input,context.auth,workspace);
-  if (['operations','marketplacePerformance','systemHealth','systemHealthThreshold','systemHealthAcknowledge','systemHealthResolve','operationsFile','operationsDecision','operationsRideHistory','operationsLiveDetail','operationsVehicleOptions','operationsVehicleSwitch','operationsPickupPolicy','operationsReservationPolicy','operationsReservationAlerts','operationsStartReplacement'].includes(op)) return require('./adminOperations').handle(input, context, workspace);
+  if (['operations','marketplacePerformance','riskReporting','systemHealth','systemHealthThreshold','systemHealthAcknowledge','systemHealthResolve','operationsFile','operationsDecision','operationsRideHistory','operationsLiveDetail','operationsVehicleOptions','operationsVehicleSwitch','operationsPickupPolicy','operationsReservationPolicy','operationsReservationAlerts','operationsStartReplacement'].includes(op)) return require('./adminOperations').handle(input, context, workspace);
   const { profileDb: db, db: rideDb, local, role: testRole, fixtureRole } = workspace;
   if (op === 'access') {
     const accountAdmin = !local && !fixtureRole && await isAccountAdmin(context.auth);

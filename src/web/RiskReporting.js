@@ -1,0 +1,53 @@
+import React,{useEffect,useState} from 'react';
+const label=key=>key.replace(/([A-Z])/g,' $1').replace(/^./,s=>s.toUpperCase());
+const display=value=>value==null?'Unavailable':typeof value==='number'?value.toLocaleString('en-US',{maximumFractionDigits:2}):String(value);
+function csv(rows,name){
+  const columns=[...new Set(rows.flatMap(row=>Object.keys(row)))];
+  const cell=value=>{const text=String(value==null?'Unavailable':value);return '"'+(/^[=+@-]/.test(text)?"'":'')+text.replace(/"/g,'""')+'"';};
+  const body=[columns.map(cell).join(','),...rows.map(row=>columns.map(key=>cell(row[key])).join(','))].join('\r\n');
+  const url=URL.createObjectURL(new Blob([body],{type:'text/csv'}));
+  const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function Table({rows,columns}){return <div className="ops-table-wrap"><table><thead><tr>{columns.map(key=><th key={key}>{label(key)}</th>)}</tr></thead><tbody>{rows.map((row,index)=><tr key={index}>{columns.map(key=><td key={key}>{display(row[key])}</td>)}</tr>)}</tbody></table>{!rows.length&&<p>No records in this sample.</p>}</div>;}
+export default function RiskReporting({service,refresh,navigate}){
+  const [data,setData]=useState(null),[error,setError]=useState(''),[period,setPeriod]=useState('last30');
+  const [mode,setMode]=useState('simulation'),[tab,setTab]=useState('Overview');
+  const [driverPremium,setDriverPremium]=useState(''),[milePremium,setMilePremium]=useState(''),[ridePremium,setRidePremium]=useState(''),[minimum,setMinimum]=useState('');
+  useEffect(()=>{let alive=true;setError('');setData(null);
+    service.call({op:'riskReporting',period,mode}).then(value=>{if(alive)setData(value);}).catch(err=>{if(alive)setError(err.message);});
+    return()=>{alive=false;};
+  },[service,period,mode,refresh]);
+  const common=data?{from:data.period.from,to:data.period.to,dataMode:mode}:{};
+  const exportRows=rows=>rows.map(row=>({...common,...row}));
+  return <section className="ops-risk">
+    <p>Operational exposure for owner review. These classifications do not establish insurance coverage or regulatory status.</p>
+    <div className="ops-expense-form"><label>Pacific reporting period<select value={period} onChange={e=>setPeriod(e.target.value)}><option value="today">Today</option><option value="last7">Last 7 days</option><option value="last30">Last 30 days</option></select></label><label>Transportation data<select value={mode} onChange={e=>setMode(e.target.value)}><option value="simulation">Simulation</option><option value="stripe_test">Stripe sandbox</option><option value="commercial">Commercial (unavailable)</option></select></label></div>
+    {error&&<p role="alert">{error}</p>}{!data&&!error&&<p role="status">Loading exposure records…</p>}
+    {data&&<>
+      <p>{data.period.from} – {data.period.to} · Pacific time · {mode}. Driver, fleet and credential counts are current snapshots shared across test modes.</p>
+      {data.truncated&&<p role="alert">A bounded source reached its limit. Reports are partial.</p>}
+      {data.unavailable.length>0&&<p role="alert">Unavailable sources: {data.unavailable.join(', ')}. Dependent values are incomplete.</p>}
+      <div className="ops-financial-tabs" role="tablist" aria-label="Exposure reports">{['Overview','Providers','Periods','Credentials','Reliability and incidents','Geography','Data completeness','Exports and pricing'].map(name=><button key={name} role="tab" aria-selected={tab===name} onClick={()=>setTab(name)}>{name}</button>)}</div>
+      {tab==='Overview'&&<><div className="ops-metrics">{Object.entries(data.overview).map(([key,value])=><div className="ops-financial-metric" key={key}><span>{label(key)}</span><strong>{key==='grossValueCents'?value==null?'Unavailable':'$'+(value/100).toFixed(2):display(value)}</strong></div>)}</div><p>Active driver: at least one recorded approach start in selected rides. Drivers completing: at least one completed ride. Average distance and duration use completed rides with route estimates. Gross transportation value sums available accepted completed fares.</p></>}
+      {tab==='Providers'&&<><p>Internal identifiers only. Historical vehicle assignments are unavailable where the accepted record lacks a reliable vehicle reference.</p><Table rows={data.providers} columns={['providerId','vehicleId','completedRides','assignedHours','onlineHours','estimatedPassengerMiles','measuredMiles','licenseStatus','licenseExpires']}/><div>{data.providers.map(row=><button key={row.providerId} onClick={()=>navigate('Drivers',row.providerId)}>Driver {row.providerId}</button>)}</div></>}
+      {tab==='Periods'&&<><Table rows={Object.entries(data.hours).map(([key,hours])=>({period:key,hours,missingBoundaries:data.missing[key]}))} columns={['period','hours','missingBoundaries']}/><p>Assigned: departure to completion or cancellation. Approach: departure to arrival. Waiting: arrival to passenger start. Passenger: passenger start to completion or cancellation. Each row unions intervals per driver and clips them to the report window. Assigned is a parent total; do not add it to its component rows. Incomplete intervals are excluded. Offline and online available duration cannot be reconstructed.</p></>}
+      {tab==='Credentials'&&<><p>Current credential ledger. “Recorded” dates are not verified approvals. Simulation overrides do not establish commercial or insurance approval.</p><Table rows={Object.entries(data.credentials.reduce((counts,row)=>{const key=row.type+' / '+row.status;counts[key]=(counts[key]||0)+1;return counts;},{})).map(([credentialStatus,count])=>({credentialStatus,count}))} columns={['credentialStatus','count']}/><Table rows={data.credentials} columns={['providerId','vehicleId','type','status','expires','eligibility','simulationOverride']}/><div>{[...new Set(data.credentials.map(row=>row.providerId))].map(id=><button key={id} onClick={()=>navigate('Drivers',id)}>Open driver credentials {id}</button>)}</div></>}
+      {tab==='Reliability and incidents'&&<><Table rows={Object.entries(data.reliability).filter(([,value])=>typeof value!=='object'||value===null).map(([metric,value])=>({metric,value}))} columns={['metric','value']}/><Table rows={Object.entries(data.reliability.incidentsByCategory||{}).map(([category,count])=>({category,count}))} columns={['category','count']}/><Table rows={Object.entries(data.reliability.incidentStatuses||{}).map(([status,count])=>({status,count}))} columns={['status','count']}/><p>Incident counts are reports, not confirmed findings. Cancellation rates use driver awards and rider requests respectively. Reservation fulfillment uses scheduled requests in this cohort, including future requests; it is not an on-time performance measure. Late cancellation classification is unavailable.</p><button onClick={()=>navigate('Incidents')}>Incident administration</button><button onClick={()=>navigate('Reliability')}>Reliability review</button></>}
+      {tab==='Geography'&&<><Table rows={data.geography} columns={['serviceArea','city','county','state','completedRides','estimatedPassengerMiles','grossValueCents','mileageSamples','fareSamples']}/><p>Existing market labels only. No passenger addresses or additional geocoding.</p></>}
+      {tab==='Data completeness'&&<><Table rows={Object.entries(data.denominators).map(([metric,samples])=>({metric,samples}))} columns={['metric','samples']}/><Table rows={data.completeness} columns={['metric','source','classification','period','limitation']}/><p>Ride cohort: requests created during the selected dates, up to 500 records. Trips requested earlier are outside this cohort even if activity overlaps the report. Maximum 100 driver profiles and 10 vehicles per driver. Missing source queries and limits are reported above.</p><p>Future instrumentation proposal: durable availability session boundaries; immutable arrival and passenger-start timestamps; accepted vehicle identifiers; explicit source/mode for incidents; and any separately approved continuous mileage measurement. These are recommendations only.</p></>}
+      {tab==='Exports and pricing'&&<>
+        <p>CSV files contain aggregate or internal provider identifiers. Review before sharing. No report is transmitted externally.</p>
+        <button onClick={()=>csv(exportRows([{...data.overview,...data.hours,dataComplete:false,limitations:'Request-created cohort; current credential snapshot; missing interval boundaries excluded; '+data.unavailable.join('; ')}]),'anyryde-exposure.csv')}>Aggregate exposure CSV</button>
+        <button onClick={()=>csv(exportRows(data.geography),'anyryde-geographic-exposure.csv')}>Geography CSV</button>
+        <button onClick={()=>csv(exportRows(data.providers),'anyryde-provider-exposure.csv')}>Provider exposure CSV</button>
+        <button onClick={()=>csv(exportRows(data.credentials),'anyryde-credential-exposure.csv')}>Credential CSV</button>
+        <button onClick={()=>csv(exportRows([{...data.reliability,incidentsByCategory:JSON.stringify(data.reliability.incidentsByCategory),incidentStatuses:JSON.stringify(data.reliability.incidentStatuses),reviewRecords:undefined}]),'anyryde-reliability-summary.csv')}>Reliability and incident CSV</button>
+        <button onClick={()=>csv(data.completeness,'anyryde-exposure-completeness.csv')}>Data completeness CSV</button>
+        <h2>Hypothetical insurance expense comparison</h2><p>Enter independent assumptions. Online-hour and measured-mile pricing cannot be calculated from available data. Route miles are estimates. No policy or ledger is changed.</p>
+        <div className="ops-expense-form">{[['Minimum premium ($)',minimum,setMinimum],['Per active driver ($)',driverPremium,setDriverPremium],['Per estimated passenger mile ($)',milePremium,setMilePremium],['Per completed ride ($)',ridePremium,setRidePremium]].map(([title,value,set])=><label key={title}>{title}<input type="number" min="0" step="0.01" value={value} onChange={e=>set(e.target.value)}/></label>)}</div>
+        <Table rows={[[driverPremium,data.overview.activeDrivers,'Active driver'],[milePremium,data.overview.estimatedPassengerMiles,'Estimated passenger mileage'],[ridePremium,data.overview.completedRides,'Completed ride']].map(([rate,units,basis])=>({basis,units,projectedPremium:rate===''||minimum===''||units==null?'Unavailable':'$'+((Math.round(Number(minimum)*100)+Math.round(Number(rate)*100*units))/100).toFixed(2)}))} columns={['basis','units','projectedPremium']}/>
+        <button onClick={()=>navigate('Financials')}>Financial planning and expenses</button>
+      </>}
+    </>}
+  </section>;
+}
