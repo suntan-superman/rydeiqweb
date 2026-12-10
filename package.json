@@ -37,6 +37,7 @@
     "start": "react-scripts start",
     "build": "react-scripts build && node scripts/prerender-meta.js",
     "test": "react-scripts test",
+    "test:admin-layout": "node tests/syncfusion/node_modules/@playwright/test/cli.js test --config tests/regression/dashboard.playwright.config.cjs",
     "eject": "react-scripts eject"
   },
   "eslintConfig": {

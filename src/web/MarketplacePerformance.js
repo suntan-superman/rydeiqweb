@@ -1,4 +1,5 @@
 import React,{useEffect,useState} from 'react';
+import MarketplaceDashboard from './MarketplaceDashboard';
 
 const percent=value=>value==null?'Unavailable':(value*100).toFixed(1)+'%';
 const number=value=>value==null?'Unavailable':Number(value).toLocaleString(undefined,{maximumFractionDigits:1});
@@ -52,17 +53,18 @@ function download(data) {
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 export default function MarketplacePerformance({service,navigate}) {
+  const [loading,setLoading]=useState(true);
   const [period,setPeriod]=useState('last7'),[mode,setMode]=useState('all');
   const [from,setFrom]=useState(''),[to,setTo]=useState('');
   const [query,setQuery]=useState(null),[data,setData]=useState(null),[error,setError]=useState('');
   const load=()=>setQuery({period,mode,from,to});
   useEffect(()=>{let active=true;if(!query)return;
-    setError('');service.call({op:'marketplacePerformance',...query}).then(value=>{if(active)setData(value);})
-      .catch(err=>{if(active)setError(err.message);});return()=>{active=false;};
+    setError('');setLoading(true);service.call({op:'marketplacePerformance',...query}).then(value=>{if(active)setData(value);})
+      .catch(err=>{if(active)setError(err.message);}).finally(()=>{if(active)setLoading(false);});return()=>{active=false;};
   },[service,query]);
   useEffect(()=>{setQuery({period:'last7',mode:'all'});},[]);
-  return <section className="ops-marketplace">
-    <p>Pacific time · Historical transportation activity and current driver supply</p>
+  return <section className="ops-marketplace" aria-busy={loading}>
+    <header className="mp-header"><h1>Marketplace Performance</h1><p>Pacific time · Historical activity and current driver supply</p></header>
     <div className="ops-marketplace-filters">
       <label>Period<select value={period} onChange={e=>setPeriod(e.target.value)}>
         <option value="today">Today</option><option value="yesterday">Yesterday</option>
@@ -73,45 +75,10 @@ export default function MarketplacePerformance({service,navigate}) {
       <label>Data mode<select value={mode} onChange={e=>setMode(e.target.value)}>
         <option value="all">All development records</option><option value="simulation">Simulated payments</option>
         <option value="stripe_test">Stripe sandbox</option></select></label>
-      <button onClick={load}>Apply filters</button>
+      <button onClick={load}>Apply filters</button><button disabled={loading} onClick={()=>setQuery({...query})}>Refresh</button>
       {data&&<button onClick={()=>download(data)}>Download CSV</button>}
     </div>
     {error&&<p role="alert">{error}</p>}
-    {!data?<p role="status">Loading marketplace performance…</p>:<>
-      <p>Showing {data.period.from} through {data.period.to}. {data.coverage.rides} requests in selected mode.
-        {data.coverage.truncated&&' Query limit reached; this report is incomplete.'}</p>
-      {sections.map(([label,key,metrics])=><section className="ops-item" key={key}><h2>{label}</h2>
-        <div className="ops-metrics">{metrics.map(([title,field,format])=><div className="ops-marketplace-metric" key={field}>
-          <span>{title}</span><strong>{(format||number)(data[key][field])}</strong></div>)}</div>
-        {key==='bidding'&&data.bidding.reasons.length>0&&<p>Automatic skip and failure reasons: {data.bidding.reasons.map(row=>`${row.label} (${row.count})`).join(' · ')}</p>}
-        {key==='economics'&&<p>Expense snapshots are historical estimates. {data.coverage.economics} awarded rides have complete net and driving-time data.</p>}
-        {key==='reliability'&&<><p>Rates use completed rides plus participant-attributable cancellations in the selected period. Review individual accounts after at least 20 eligible outcomes. Historical records without structured cancellation events remain unavailable.</p>
-          <p>Reasons: {data.reliability.reasons.map(row=>`${row.label} (${row.count})`).join(' · ')||'No records'}</p>
-          <p>Stages: {data.reliability.stages.map(row=>`${row.label} (${row.count})`).join(' · ')||'No records'}</p>
-          <p>Confirmed no-show trend: {data.reliability.noShowDays.map(row=>`${row.label} (${row.count})`).join(' · ')||'No records'}</p>
-          <button onClick={()=>navigate('Reliability')}>Open reliability review</button></>}
-      </section>)}
-      <section className="ops-item"><h2>Demand patterns</h2>
-        <div className="ops-marketplace-breakdowns">{[['By pickup city','cities'],['By day','days'],['By hour','hours'],
-          ['By service timing','service']].map(([title,key])=><div key={key}><h3>{title}</h3>
-            {data.demand[key].length?<ul>{data.demand[key].map(row=><li key={row.label}>{row.label}: {row.count}</li>)}</ul>:<p>Unavailable</p>}</div>)}</div>
-        <h3>Daily request trend</h3><div className="ops-marketplace-trend">
-          {data.demand.daily.sort((a,b)=>a.label.localeCompare(b.label)).map(row=><div key={row.label}>
-            <span>{row.label}</span><meter min="0" max={Math.max(1,...data.demand.daily.map(item=>item.count))} value={row.count}>{row.count}</meter><b>{row.count}</b>
-          </div>)}</div>
-      </section>
-      <section className="ops-item"><h2>Financial details</h2><p>Open Financials for authoritative simulated and Stripe sandbox ledgers, processing expenses, Connect costs, communications expenses and contribution.</p>
-        <p>Missing provider and operating costs are unavailable; contribution is not net profit.</p>
-        <button onClick={()=>navigate('Financials')}>Open Financials</button></section>
-      <section className="ops-item"><h2>Definitions and coverage</h2>
-        <p>Award conversion = awarded requests ÷ all requests. Award completion = completed awarded rides ÷ awarded rides. Offers per request = valid final driver offers ÷ all requests. Automatic award rate = awarded automatic offers ÷ automatic offers. Conversion and offers per request are unavailable with a payment-mode filter because unawarded requests have no selected payment mode.</p>
-        <p>First offer and award times use recorded request, bid and award timestamps. Coverage: {data.coverage.firstOfferTimes} first-offer times; {data.coverage.awardTimes} award times. Missing timestamps and revised bids without an original submission timestamp are excluded. Historical online hours, reservation reconfirmation compliance and on-time pickup are unavailable without reliable checkpoint timestamps.</p>
-        <p>Current availability is a live snapshot; participation belongs to the selected period. Data mode follows the ride's selected payment method. Older records without a recorded payment method remain unclassified and appear only in the all-records view.</p>
-      </section>
-      <section className="ops-item"><h2>Recent requests</h2><div className="ops-table-wrap"><table><thead><tr><th>Created</th><th>Timing</th><th>Mode</th><th>Status</th><th>Offers</th><th></th></tr></thead><tbody>
-        {data.drilldown.map(row=><tr key={row.id}><td>{new Date(row.createdAt).toLocaleString('en-US',{timeZone:'America/Los_Angeles'})}</td>
-          <td>{row.scheduled?'Scheduled':'Immediate'}</td><td>{row.mode==='stripe_test'?'Stripe sandbox':row.mode==='simulation'?'Simulation':'Unclassified'}</td>
-          <td>{row.status}</td><td>{row.offers}</td><td><button onClick={()=>navigate(row.scheduled?'Reservations':'Rides',row.id)}>View ride</button></td></tr>)}</tbody></table></div></section>
-    </>}
+    {!data?(!error&&<p role="status">Loading marketplace performance…</p>):<MarketplaceDashboard data={data} sections={sections} navigate={navigate}/>}
   </section>;
 }

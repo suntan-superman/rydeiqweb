@@ -821,7 +821,7 @@ export default function WorkspaceAdmin({ service, canDesignate }) {
           </details>
         </header>
         <main>
-          {section !== 'Live Operations' && <div className="ops-heading">
+          {!['Live Operations','Marketplace Performance'].includes(section) && <div className="ops-heading">
             <h1>{title(section)}</h1>
             <button onClick={() => F((n) => n + 1)}>Refresh</button>
           </div>}
