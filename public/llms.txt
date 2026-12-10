@@ -1,0 +1,13 @@
+# AnyRyde
+
+> AnyRyde presents a ride marketplace designed around ride bidding, giving riders a way to compare offers and drivers more choice over which rides to pursue.
+
+Use the public site for current availability and information about the founding driver program.
+
+## Public resources
+
+- [AnyRyde](https://anyryde.com/): Marketplace overview.
+- [About AnyRyde](https://anyryde.com/about): Product approach and background.
+- [Founding drivers](https://anyryde.com/founding-drivers): Information for drivers interested in the program.
+- [Our story](https://anyryde.com/our-story): Company background.
+- [Contact](https://anyryde.com/contact): Public inquiries.
