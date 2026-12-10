@@ -1,0 +1,34 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const Module=require('node:module');
+const records=new Map();
+const doc=path=>({path,id:path.split('/').pop(),get:async()=>snapshot(path),update:async value=>records.set(path,{...records.get(path),...value})});
+const snapshot=path=>({exists:records.has(path),get:key=>key.split('.').reduce((v,k)=>v?.[k],records.get(path)),data:()=>records.get(path)});
+let next=0;
+const store={collection:name=>({doc:id=>doc(name+'/'+(id||'audit'+(++next)))}),runTransaction:async callback=>callback({get:ref=>ref.get(),set:(ref,value)=>records.set(ref.path,{...records.get(ref.path),...value}),update:(ref,value)=>records.set(ref.path,{...records.get(ref.path),...value}),create:(ref,value)=>records.set(ref.path,value)})};
+const firestore=()=>store;firestore.Timestamp={now:()=>({toDate:()=>new Date(),tag:Math.random()})};firestore.FieldValue={serverTimestamp:()=>0};
+const original=Module._load;
+Module._load=function(name,parent,...rest){if(parent?.filename.endsWith('foundingDrivers.js')){if(name==='firebase-admin')return {firestore};if(name==='./testWorkspace')return {isAccountAdmin:async auth=>auth?.uid==='admin'};}return original.call(this,name,parent,...rest);};
+const implementation=require('./foundingDrivers');Module._load=original;
+test('campaign submit, duplicate attribution, archive restore and consent isolation',async()=>{
+  const payload={name:'MKT-02 Automated',email:'mkt02-test@example.com',city:'Bakersfield',state:'CA',experience:['Uber'],consent:true,campaignId:'fb'};
+  const context={rawRequest:{ip:'test'}};
+  await implementation.submit.run(payload,context);
+  const path=[...records.keys()].find(key=>key.startsWith('foundingDriverInterest/'));
+  const initial=records.get(path);assert.equal(initial.attribution.campaignId,'fb');
+  const consent=initial.consent;
+  const duplicate=await implementation.submit.run({...payload,campaignId:'ig'},context);
+  assert.equal(duplicate.alreadyRegistered,true);
+  assert.equal(records.get(path).attribution.campaignId,'fb');
+  assert.equal(records.get(path).latestAttribution.campaignId,'ig');
+  assert.equal(records.get(path).consent,consent);
+  const id=path.split('/').pop();
+  await implementation.manage({action:'update',id,archived:true,status:'Unsubscribed'}, {uid:'admin'});
+  await implementation.manage({action:'update',id,archived:false,status:'Interested'}, {uid:'admin'});
+  assert.equal(records.get(path).archived,false);assert.equal(records.get(path).communicationOptOut,true);
+  assert.equal(records.get(path).consent,consent);
+});
+test('campaign management denies nonadministrators and inactive Tim cannot resolve',async()=>{
+  await assert.rejects(implementation.manage({action:'campaignList'},{uid:'other'}),{code:'permission-denied'});
+  assert.deepEqual(await implementation.submit.run({action:'resolveCampaign',slug:'tim'},{}),{active:false});
+});

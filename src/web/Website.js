@@ -15,6 +15,7 @@ import {
 } from 'react-router-dom';
 import SeoMetadata from '../components/SeoMetadata';
 import {FoundingDrivers,OurStory} from './FoundingDrivers';
+import CampaignRedirect from './CampaignRedirect';
 import './website.css';
 const Account = lazy(() => import('./Workspace'));
 const Ride = process.env.REACT_APP_STANDARD_DEMO === '1' ? lazy(() => import('../standard/StandardRideScreen')) : Closed;
@@ -360,6 +361,7 @@ function routes() {
           />
         ))}
         <Route path="request-ride" element={<Standard />} />
+        <Route path=":campaignSlug" element={<CampaignRedirect />} />
       </Route>
       <Route
         path="*"

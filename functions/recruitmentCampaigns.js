@@ -1,0 +1,11 @@
+const destinations=['/founding-drivers'];
+const reserved=new Set(['admin','api','login','account','register','get-started','contact','compare','press','privacy','terms','cookies','sms-terms','standard-ride','request-ride','driver-onboarding','rider-onboarding','admin-dashboard','admin-setup','medical-portal','support','about','how-it-works','for-riders','for-drivers','business-solutions','safety','founding-drivers','our-story','images','static']);
+const defaults=[['tim','Tim Dobbs draft','tiktok','creator','tim-dobbs','Tim Dobbs',false],['tiktok','TikTok organic','tiktok','social','tiktok-organic','',true],['fb','Facebook organic','facebook','social','facebook-organic','',true],['ig','Instagram organic','instagram','social','instagram-organic','',true],['reddit','Reddit organic','reddit','social','reddit-organic','',true]]
+  .map(([slug,name,source,medium,campaign,creator,active])=>({slug,name,source,medium,campaign,content:'',creator,active,destination:'/founding-drivers',notes:'',createdAt:null}));
+function validCampaign(value){return value&&/^[a-z][a-z0-9-]{1,39}$/.test(value.slug)&&!reserved.has(value.slug)&&destinations.includes(value.destination)&&
+  ['name','source','medium','campaign'].every(key=>typeof value[key]==='string'&&value[key].trim().length>0&&value[key].length<=100)&&
+  ['content','creator','notes'].every(key=>typeof value[key]==='string'&&value[key].length<=(key==='notes'?1000:100))&&typeof value.active==='boolean';}
+function target(value){const params=new URLSearchParams({utm_source:value.source,utm_medium:value.medium,utm_campaign:value.campaign,campaign_id:value.slug});if(value.content)params.set('utm_content',value.content);return value.destination+'?'+params;}
+const normalize=value=>String(value||'').trim().replace(/\s+/g,' ').toLowerCase();
+function geography(record){const city=normalize(record.city),state=normalize(record.state);if(!city||!state)return 'Unclassified';if(state!=='ca')return 'Other states';if(city==='bakersfield')return 'Bakersfield';if(['arvin','california city','delano','maricopa','mcfarland','ridgecrest','shafter','taft','tehachapi','wasco','rosamond','oildale','lamont','mojave','lake isabella','kernville','frazier park'].includes(city))return 'Other identified Kern County';return 'Other California';}
+module.exports={defaults,validCampaign,target,geography,normalize};
