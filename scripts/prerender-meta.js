@@ -11,6 +11,7 @@ const source = fs.readFileSync(path.join(root, 'src', 'components', 'SeoMetadata
 const block = source.match(/const publicPages = (\{[\s\S]*?\n\});/);
 if (!block) throw new Error('prerender-meta: could not find publicPages in SeoMetadata.js');
 const pages = new Function(`return ${block[1]}`)();
+const articles = require(path.join(root, 'src/web/seo-articles.json'));
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 const base = fs.readFileSync(path.join(build, 'index.html'), 'utf8');
@@ -21,6 +22,7 @@ function setTag(html, pattern, tag) {
 
 function render(route, [title, description]) {
   const canonical = route === '/' ? `${ORIGIN}/` : `${ORIGIN}${route}`;
+  const article = articles.find(item => item.path === route);
   let html = base;
   html = html.replace(/<title>[\s\S]*?<\/title>/, () => `<title>${esc(title)}</title>`);
   html = setTag(html, /<meta\s+name="description"[^>]*>/, `<meta name="description" content="${esc(description)}" />`);
@@ -30,6 +32,16 @@ function render(route, [title, description]) {
   html = setTag(html, /<meta\s+property="og:description"[^>]*>/, `<meta property="og:description" content="${esc(description)}" />`);
   html = setTag(html, /<meta\s+property="og:image"[^>]*>/, `<meta property="og:image" content="${ORIGIN}/images/bakersfield-drive.jpg" />`);
   html = setTag(html, /<meta\s+name="twitter:image"[^>]*>/, `<meta name="twitter:image" content="${ORIGIN}/images/bakersfield-drive.jpg" />`);
+  if (article) {
+    const json = JSON.stringify({
+      '@context':'https://schema.org','@type':'Article',headline:article.headline,
+      description:article.description,datePublished:article.datePublished,dateModified:article.datePublished,
+      mainEntityOfPage:canonical,author:{'@type':'Organization',name:'AnyRyde'},
+      publisher:{'@type':'Organization',name:'AnyRyde',logo:{'@type':'ImageObject',url:`${ORIGIN}/images/anyryde.png`}},
+    }).replace(/</g, '\\u003c');
+    html = html.replace('</head>', `<script type="application/ld+json" data-anyryde-article="true">${json}</script></head>`);
+    html = html.replace('<div id="root"></div>', `<div id="root"><main class="articles-page"><div class="articles-inner"><article class="article-body">${article.html}</article><p><a href="/about">Explore AnyRyde launch plans</a></p></div></main></div>`);
+  }
   return html;
 }
 

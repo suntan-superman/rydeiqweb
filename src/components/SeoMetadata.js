@@ -1,8 +1,13 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import articles from '../web/seo-articles.json';
 
 const ORIGIN = 'https://anyryde.com';
 const publicPages = {
+  '/articles/': ['AnyRyde Guides: Ride Bidding and Driver Costs | AnyRyde', 'Read AnyRyde guides to ride bidding, rideshare driver expenses and estimating trip costs before making an offer.'],
+  '/articles/how-ride-bidding-works/': ['How Ride Bidding Works for Riders and Drivers | AnyRyde', 'Learn how ride bidding lets riders propose a fare, drivers choose whether to make an offer, and riders compare prices before selecting a ride.'],
+  '/articles/rideshare-driver-costs-explained/': ['Rideshare Driver Costs: Gas, Wear and Trip Earnings | AnyRyde', 'Understand rideshare driver expenses, including fuel, maintenance, depreciation, pickup miles and fees, with a practical trip earnings example.'],
+  '/articles/estimate-ride-cost-before-accepting/': ['Estimate Rideshare Trip Costs Before Accepting | AnyRyde', 'Calculate pickup miles, fuel, vehicle wear, fees and time before accepting a rideshare trip. Learn how to estimate a minimum workable driver fare.'],
   '/how-it-works': ['How It Works | AnyRyde', 'Explore how it works for the AnyRyde Bakersfield pilot.'],
   '/for-riders': ['For Riders | AnyRyde', 'Explore for riders for the AnyRyde Bakersfield pilot.'],
   '/for-drivers': ['For Drivers | AnyRyde', 'Explore for drivers for the AnyRyde Bakersfield pilot.'],
@@ -50,9 +55,11 @@ export default function SeoMetadata() {
 
   useEffect(() => {
     const path = pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
-    const metadata = publicPages[path];
+    const article = articles.find(item => item.path === path + '/');
+    const canonicalPath = article || path === '/articles' ? path + '/' : path;
+    const metadata = publicPages[canonicalPath];
     const [title, description] = metadata || ['AnyRyde', 'AnyRyde ride marketplace.'];
-    const canonical = `${ORIGIN}${path}`;
+    const canonical = `${ORIGIN}${canonicalPath}`;
 
     document.title = title;
     setMeta('description', description);
@@ -71,6 +78,20 @@ export default function SeoMetadata() {
       document.head.appendChild(link);
     }
     link.href = canonical;
+    document.querySelectorAll('script[data-anyryde-article]').forEach(node => node.remove());
+    if (article) {
+      const script = document.createElement('script');
+      script.type = 'application/ld+json';
+      script.dataset.anyrydeArticle = 'true';
+      script.textContent = JSON.stringify({
+        '@context': 'https://schema.org', '@type': 'Article', headline: article.headline,
+        description: article.description, datePublished: article.datePublished,
+        dateModified: article.datePublished, mainEntityOfPage: canonical,
+        author: {'@type':'Organization',name:'AnyRyde'},
+        publisher: {'@type':'Organization',name:'AnyRyde',logo:{'@type':'ImageObject',url:`${ORIGIN}/images/anyryde.png`}},
+      }).replace(/</g, '\\u003c');
+      document.head.appendChild(script);
+    }
   }, [pathname]);
 
   return null;

@@ -15,6 +15,7 @@ import {
 } from 'react-router-dom';
 import SeoMetadata from '../components/SeoMetadata';
 import {FoundingDrivers,OurStory} from './FoundingDrivers';
+import {ArticlesIndex,ArticlePage} from './Articles';
 import CampaignRedirect from './CampaignRedirect';
 import './website.css';
 const Account = lazy(() => import('./Workspace'));
@@ -162,7 +163,7 @@ function Frame() {
         <div>
           {[
             ...pages.slice(5).map(([p, n]) => [p, n]),
-            ['founding-drivers','Founding Drivers'],['our-story','Our Story'],
+            ['founding-drivers','Founding Drivers'],['our-story','Our Story'],['articles/','Guides'],
             ['terms', 'Terms'],
             ['privacy', 'Privacy'],
             ['cookies', 'Cookies'],
@@ -326,6 +327,8 @@ function routes() {
         <Route index element={<Home />} />
         <Route path="founding-drivers" element={<FoundingDrivers />} />
         <Route path="our-story" element={<OurStory />} />
+        <Route path="articles" element={<ArticlesIndex />} />
+        <Route path="articles/:slug" element={<ArticlePage />} />
         {pages.map((item) => (
           <Route key={item[0]} path={item[0]} element={<Info item={item} />} />
         ))}
