@@ -1,0 +1,10 @@
+.analytics-banner{position:fixed;z-index:1000;left:16px;bottom:16px;width:min(610px,calc(100vw - 32px));display:flex;align-items:center;gap:20px;padding:18px 20px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);box-shadow:0 10px 35px #001b1640}
+.analytics-banner strong{display:block;font-size:15px}.analytics-banner p{margin:5px 0 0;font-size:13px;line-height:1.5;color:var(--muted)}
+.analytics-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.analytics-actions button{min-height:42px;padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--text);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap}
+.analytics-actions .btn{background:#006c60;color:#fff;border-color:#006c60}.analytics-actions .analytics-text-button{border:0;background:transparent;color:var(--accent);text-decoration:underline}
+.analytics-overlay{position:fixed;z-index:1001;inset:0;display:grid;place-items:center;padding:20px;background:#001b16a8}
+.analytics-dialog{width:min(470px,100%);max-height:90vh;overflow:auto;padding:24px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text);box-shadow:0 15px 50px #001b1655}
+.analytics-dialog h2{margin:0 0 12px;font-size:22px}.analytics-dialog p{font-size:14px;line-height:1.6;color:var(--muted)}
+.analytics-actions button:focus-visible,.analytics-privacy-link:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.analytics-privacy-link{border:0;background:transparent;color:inherit;text-decoration:underline;font:inherit;cursor:pointer}
+@media(max-width:600px){.analytics-banner{left:8px;bottom:8px;width:calc(100vw - 16px);display:block;padding:15px}.analytics-actions{margin-top:12px}.analytics-dialog{padding:18px}}

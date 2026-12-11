@@ -14,6 +14,8 @@ import {
   useLocation,
 } from 'react-router-dom';
 import SeoMetadata from '../components/SeoMetadata';
+import AnalyticsConsent from './AnalyticsConsent';
+import {readAnalyticsConsent,saveAnalyticsConsent,syncPublicPageView,trackPublicEvent} from './publicAnalytics';
 import {FoundingDrivers,OurStory} from './FoundingDrivers';
 import {ArticlesIndex,ArticlePage} from './Articles';
 import CampaignRedirect from './CampaignRedirect';
@@ -93,6 +95,8 @@ function Brand() {
 }
 function Frame() {
   const [open, set] = useState(false);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [analyticsConsent, setAnalyticsConsent] = useState(readAnalyticsConsent);
   const [session, setSession] = useState({ user: undefined });
   useEffect(() => {
     let active = true, unsubscribe;
@@ -111,6 +115,7 @@ function Frame() {
     return () => { active = false; unsubscribe?.(); };
   }, []);
   const { pathname } = useLocation();
+  useEffect(() => { syncPublicPageView(pathname, analyticsConsent.analytics); }, [pathname, analyticsConsent.analytics]);
   useEffect(() => {
     set(false);
     window.scrollTo(0, 0);
@@ -119,6 +124,7 @@ function Frame() {
   return (
     <div className="arweb">
       <SeoMetadata />
+      <AnalyticsConsent pathname={pathname} consent={analyticsConsent} open={privacyOpen} onOpen={() => setPrivacyOpen(true)} onClose={() => setPrivacyOpen(false)} onChoose={allowed => {setAnalyticsConsent(saveAnalyticsConsent(allowed));setPrivacyOpen(false);}} />
       <a className="skip" href="#content">
         Skip to content
       </a>
@@ -173,18 +179,19 @@ function Frame() {
               {n}
             </Link>
           ))}
+          <button className="analytics-privacy-link" type="button" onClick={() => setPrivacyOpen(true)}>Cookie Preferences</button>
         </div>
       </footer>
     </div>
   );
 }
-function Actions() {
+function Actions({location='content'}) {
   return (
     <div className="actions">
-      <Link className="btn" to="/rider-onboarding">
+      <Link className="btn" to="/rider-onboarding" onClick={() => trackPublicEvent('rider_cta_click',{cta_location:location,cta_type:'rider'})}>
         Join as a rider ↗
       </Link>
-      <Link className="btn alt" to="/driver-onboarding">
+      <Link className="btn alt" to="/driver-onboarding" onClick={() => trackPublicEvent('driver_cta_click',{cta_location:location,cta_type:'driver'})}>
         Become a driver ↗
       </Link>
     </div>
@@ -239,12 +246,12 @@ function Home() {
             Drivers set their fares. Riders choose their drivers. Everyone knows
             the price.
           </p>
-          <Actions />
+          <Actions location="hero" />
         </div>
         <Art />
       </div>
       <Steps />
-      <section className="band"><h2>Help shape the first chapter.</h2><p>Drivers can join the free Founding Driver interest list during pre-launch testing.</p><Link to="/founding-drivers">Explore the Founding Driver Program →</Link></section>
+      <section className="band"><h2>Help shape the first chapter.</h2><p>Drivers can join the free Founding Driver interest list during pre-launch testing.</p><Link to="/founding-drivers" onClick={() => trackPublicEvent('driver_cta_click',{cta_location:'content',cta_type:'interest_list'})}>Explore the Founding Driver Program →</Link></section>
       <section className="band">
         <h2>A fare you can review.</h2>
         <p>
@@ -267,11 +274,12 @@ function Info({ item: [slug, label, title, description] }) {
           <a
             className="btn"
             href="mailto:partners@rydealong.com?subject=Bakersfield%20transportation%20inquiry"
+            onClick={() => trackPublicEvent('contact_cta_click',{cta_location:'contact',cta_type:'partnerships'})}
           >
             Email partnerships ↗
           </a>
         ) : slug === 'support' ? (
-          <a className="btn" href="mailto:support@rydealong.com">
+          <a className="btn" href="mailto:support@rydealong.com" onClick={() => trackPublicEvent('contact_cta_click',{cta_location:'contact',cta_type:'support'})}>
             Email support ↗
           </a>
         ) : (

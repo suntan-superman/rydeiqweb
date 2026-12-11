@@ -2,11 +2,12 @@ import React,{useState} from 'react';
 import {Link,useLocation} from 'react-router-dom';
 import {workspace} from './workspaceService';
 import PhoneInput from './PhoneInput';
+import {campaignValue,trackPublicEvent} from './publicAnalytics';
 import './founding-drivers.css';
 
 const experiences=['Uber','Lyft','Taxi','Limousine or black car','Medical transportation','Other transportation service','Former rideshare driver','No previous experience'];
 const businessTypes=['Taxi','Limousine or black car','Charter-party','Other transportation business'];
-const param=(search,key)=>new URLSearchParams(search).get(key)||'';
+const param=campaignValue;
 export function FoundingDrivers(){
   const {search}=useLocation();
   const [selected,S]=useState([]),[busy,B]=useState(false),[error,E]=useState(''),[done,D]=useState(false),[duplicate,Q]=useState(false);
@@ -23,12 +24,12 @@ export function FoundingDrivers(){
         frustration:data.get('frustration'),testingInterest:data.get('testingInterest')==='on',consent:data.get('consent')==='on',website:data.get('website'),
         source:param(search,'source')||'founding-drivers',utmSource:param(search,'utm_source'),utmMedium:param(search,'utm_medium'),utmCampaign:param(search,'utm_campaign'),utmContent:param(search,'utm_content'),campaignId:param(search,'campaign_id'),referringPage:document.referrer?new URL(document.referrer).origin+new URL(document.referrer).pathname:'',landingPage:window.location.pathname});
       Q(!!result.alreadyRegistered);D(true);
-      if(!result.alreadyRegistered && typeof window.gtag==='function')window.gtag('event','founding_driver_interest');
+      if(result.received===true&&!result.alreadyRegistered&&!data.get('website'))trackPublicEvent('generate_lead',{cta_location:'form',cta_type:'interest_list'});
     }catch(err){E(err.code==='functions/resource-exhausted'?'Please try again tomorrow.':err.message||'Registration could not be saved. Please try again.');}
     finally{B(false);}
   }
   return <div className="founding-page">
-    <section className="founding-hero"><span className="pilot">Founding Driver Program · Bakersfield pre-launch</span><h1>Your car.<br/>Your time.<br/><em>Your price.</em></h1><p>Explore a transportation marketplace where drivers choose their fares and riders choose between offers.</p><a className="btn" href="#interest">Join the interest list</a></section>
+    <section className="founding-hero"><span className="pilot">Founding Driver Program · Bakersfield pre-launch</span><h1>Your car.<br/>Your time.<br/><em>Your price.</em></h1><p>Explore a transportation marketplace where drivers choose their fares and riders choose between offers.</p><a className="btn" href="#interest" onClick={() => trackPublicEvent('driver_cta_click',{cta_location:'founding',cta_type:'interest_list'})}>Join the interest list</a></section>
     <section className="founding-grid" aria-label="How AnyRyde works">
       <article><h2>Price the work yourself</h2><p>Set a fare after reviewing the trip. Optional automatic bidding follows limits that you control.</p></article>
       <article><h2>See the numbers first</h2><p>Review transparent platform fees, vehicle-specific operating cost estimates and estimated net earnings before bidding.</p></article>
@@ -52,4 +53,4 @@ export function FoundingDrivers(){
     </section>
   </div>;
 }
-export function OurStory(){return <div className="founding-page"><section className="founding-hero"><small>Our story</small><h1>A ride that raised a question.</h1><p>The AnyRyde founder paid more than $140 before tip for an Uber ride from Denver International Airport to Greeley, Colorado. The driver reported receiving $55 and described the difficulty of returning without a paying passenger.</p><p>That experience inspired a marketplace intended to give drivers greater control over their fares and a clearer view of estimated profitability. The difference between the fare and driver payment does not represent Uber’s net profit.</p><Link className="btn" to="/founding-drivers">Explore the Founding Driver Program</Link></section></div>}
+export function OurStory(){return <div className="founding-page"><section className="founding-hero"><small>Our story</small><h1>A ride that raised a question.</h1><p>The AnyRyde founder paid more than $140 before tip for an Uber ride from Denver International Airport to Greeley, Colorado. The driver reported receiving $55 and described the difficulty of returning without a paying passenger.</p><p>That experience inspired a marketplace intended to give drivers greater control over their fares and a clearer view of estimated profitability. The difference between the fare and driver payment does not represent Uber’s net profit.</p><Link className="btn" to="/founding-drivers" onClick={() => trackPublicEvent('driver_cta_click',{cta_location:'content',cta_type:'interest_list'})}>Explore the Founding Driver Program</Link></section></div>}
