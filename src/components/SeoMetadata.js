@@ -5,9 +5,6 @@ import articles from '../web/seo-articles.json';
 const ORIGIN = 'https://anyryde.com';
 const publicPages = {
   '/articles/': ['AnyRyde Guides: Ride Bidding and Driver Costs | AnyRyde', 'Read AnyRyde guides to ride bidding, rideshare driver expenses and estimating trip costs before making an offer.'],
-  '/articles/how-ride-bidding-works/': ['How Ride Bidding Works for Riders and Drivers | AnyRyde', 'Learn how ride bidding lets riders propose a fare, drivers choose whether to make an offer, and riders compare prices before selecting a ride.'],
-  '/articles/rideshare-driver-costs-explained/': ['Rideshare Driver Costs: Gas, Wear and Trip Earnings | AnyRyde', 'Understand rideshare driver expenses, including fuel, maintenance, depreciation, pickup miles and fees, with a practical trip earnings example.'],
-  '/articles/estimate-ride-cost-before-accepting/': ['Estimate Rideshare Trip Costs Before Accepting | AnyRyde', 'Calculate pickup miles, fuel, vehicle wear, fees and time before accepting a rideshare trip. Learn how to estimate a minimum workable driver fare.'],
   '/how-it-works': ['How It Works | AnyRyde', 'Explore how it works for the AnyRyde Bakersfield pilot.'],
   '/for-riders': ['For Riders | AnyRyde', 'Explore for riders for the AnyRyde Bakersfield pilot.'],
   '/for-drivers': ['For Drivers | AnyRyde', 'Explore for drivers for the AnyRyde Bakersfield pilot.'],
@@ -57,7 +54,7 @@ export default function SeoMetadata() {
     const path = pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
     const article = articles.find(item => item.path === path + '/');
     const canonicalPath = article || path === '/articles' ? path + '/' : path;
-    const metadata = publicPages[canonicalPath];
+    const metadata = article ? [article.title, article.description] : publicPages[canonicalPath];
     const [title, description] = metadata || ['AnyRyde', 'AnyRyde ride marketplace.'];
     const canonical = `${ORIGIN}${canonicalPath}`;
 

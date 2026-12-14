@@ -45,6 +45,8 @@ function render(route, [title, description]) {
   return html;
 }
 
+for (const article of articles) pages[article.path] = [article.title, article.description];
+
 let count = 0;
 for (const [route, meta] of Object.entries(pages)) {
   if (route === '/') {
