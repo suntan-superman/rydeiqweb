@@ -80,13 +80,17 @@ export default function SeoMetadata() {
       const script = document.createElement('script');
       script.type = 'application/ld+json';
       script.dataset.anyrydeArticle = 'true';
-      script.textContent = JSON.stringify({
+      script.textContent = JSON.stringify([{
         '@context': 'https://schema.org', '@type': 'Article', headline: article.headline,
         description: article.description, datePublished: article.datePublished,
         dateModified: article.datePublished, mainEntityOfPage: canonical,
         author: {'@type':'Organization',name:'AnyRyde'},
         publisher: {'@type':'Organization',name:'AnyRyde',logo:{'@type':'ImageObject',url:`${ORIGIN}/images/anyryde.png`}},
-      }).replace(/</g, '\\u003c');
+      }, {
+        '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+        itemListElement: [['Home', '/'], ['Guides', '/articles/'], [article.headline, canonicalPath]]
+          .map(([name, path], index) => ({ '@type': 'ListItem', position: index + 1, name, item: ORIGIN + path })),
+      }]).replace(/</g, '\\u003c');
       document.head.appendChild(script);
     }
   }, [pathname]);
