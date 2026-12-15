@@ -8,7 +8,7 @@ const ATTRIBUTION_KEY = 'anyryde-web-campaign-attribution-v1';
 const publicPages = new Set([
   '/', '/about', '/how-it-works', '/for-riders', '/for-drivers',
   '/business-solutions', '/safety', '/support', '/get-started', '/register',
-  '/founding-drivers', '/our-story', '/articles/', '/privacy', '/terms',
+  '/founding-drivers', '/our-story/', '/articles/', '/privacy', '/terms',
   '/cookies', '/sms-terms',
 ]);
 const articleByPath = new Map(articles.map(article => [article.path, article.slug]));
@@ -24,7 +24,7 @@ let sessionConsent = null;
 export function publicAnalyticsPath(pathname) {
   if (typeof pathname !== 'string' || !pathname.startsWith('/')) return null;
   const path = pathname.replace(/\/+$/, '') || '/';
-  const canonical = path === '/articles' || articleByPath.has(`${path}/`) ? `${path}/` : path;
+  const canonical = path === '/articles' || path === '/our-story' || articleByPath.has(`${path}/`) ? `${path}/` : path;
   return publicPages.has(canonical) || articleByPath.has(canonical) ? canonical : null;
 }
 

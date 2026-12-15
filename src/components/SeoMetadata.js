@@ -13,7 +13,7 @@ const publicPages = {
   '/support': ['Support | AnyRyde', 'Explore support for the AnyRyde Bakersfield pilot.'],
   '/get-started': ['Get Started | AnyRyde', 'Explore get started for the AnyRyde Bakersfield pilot.'],
   '/founding-drivers': ['Founding Driver Program | AnyRyde', 'Your car. Your time. Your price. Join the free AnyRyde Founding Driver interest list for the Bakersfield pre-launch pilot.'],
-  '/our-story': ['Our Story | AnyRyde', 'The ride from Denver International Airport to Greeley that inspired a transportation marketplace with more driver pricing control.'],
+  '/our-story/': ['Our Story | AnyRyde', 'The ride from Denver International Airport to Greeley that inspired a transportation marketplace with more driver pricing control.'],
 
   '/': [
     'AnyRyde | A Fairer, More Transparent Ride Marketplace',
@@ -53,7 +53,7 @@ export default function SeoMetadata() {
   useEffect(() => {
     const path = pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
     const article = articles.find(item => item.path === path + '/');
-    const canonicalPath = article || path === '/articles' ? path + '/' : path;
+    const canonicalPath = article || path === '/articles' || path === '/our-story' ? path + '/' : path;
     const metadata = article ? [article.title, article.description] : publicPages[canonicalPath];
     const [title, description] = metadata || ['AnyRyde', 'AnyRyde ride marketplace.'];
     const canonical = `${ORIGIN}${canonicalPath}`;

@@ -169,7 +169,7 @@ function Frame() {
         <div>
           {[
             ...pages.slice(5).map(([p, n]) => [p, n]),
-            ['founding-drivers','Founding Drivers'],['our-story','Our Story'],['articles/','Guides'],
+            ['founding-drivers','Founding Drivers'],['our-story/','Our Story'],['articles/','Guides'],
             ['terms', 'Terms'],
             ['privacy', 'Privacy'],
             ['cookies', 'Cookies'],

@@ -50,7 +50,7 @@ The Founding Driver Program accepts expressions of interest from prospective tra
 - [AnyRyde](https://anyryde.com/): Transportation marketplace overview and core principles.
 - [About AnyRyde](https://anyryde.com/about): Business model, product approach and background.
 - [Founding Driver Program](https://anyryde.com/founding-drivers): Information and interest registration for prospective transportation providers.
-- [Our Story](https://anyryde.com/our-story): The founding motivation behind AnyRyde and its approach to rideshare economics.
+- [Our Story](https://anyryde.com/our-story/): The founding motivation behind AnyRyde and its approach to rideshare economics.
 - [Contact](https://anyryde.com/contact): Public inquiries and business opportunities.
 
 ## Company information
