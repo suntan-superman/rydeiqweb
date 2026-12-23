@@ -168,7 +168,7 @@ function Frame() {
         <Brand />
         <div>
           {[
-            ...pages.slice(5).map(([p, n]) => [p, n]),
+            ...pages.slice(5).map(([p, n]) => [p === 'support' ? 'support/' : p, n]),
             ['founding-drivers','Founding Drivers'],['our-story/','Our Story'],['articles/','Guides'],
             ['terms', 'Terms'],
             ['privacy', 'Privacy'],
@@ -305,7 +305,7 @@ function Info({ item: [slug, label, title, description] }) {
     </>
   );
 }
-function Closed() {return <section className="intro"><small>Bakersfield pilot</small><h1>Registration is not open yet.</h1><p>Public accounts and ride booking will open after pilot approval.</p><Link className="btn" to="/support">Contact support</Link></section>}
+function Closed() {return <section className="intro"><small>Bakersfield pilot</small><h1>Registration is not open yet.</h1><p>Public accounts and ride booking will open after pilot approval.</p><Link className="btn" to="/support/">Contact support</Link></section>}
 function Start() {
   return (
     <section className="intro">
@@ -340,9 +340,9 @@ function routes() {
         {pages.map((item) => (
           <Route key={item[0]} path={item[0]} element={<Info item={item} />} />
         ))}
-        <Route path="contact" element={<Navigate to="/support" replace />} />
+        <Route path="contact" element={<Navigate to="/support/" replace />} />
         <Route path="compare" element={<Navigate to="/about" replace />} />
-        <Route path="press" element={<Navigate to="/support" replace />} />
+        <Route path="press" element={<Navigate to="/support/" replace />} />
         <Route path="privacy" element={<Privacy />} />
         <Route path="terms" element={<Terms />} />
         <Route path="cookies" element={<Cookies />} />
@@ -368,7 +368,7 @@ function routes() {
           <Route
             key={path}
             path={path}
-            element={<Navigate to="/support" replace />}
+            element={<Navigate to="/support/" replace />}
           />
         ))}
         <Route path="request-ride" element={<Standard />} />

@@ -49,6 +49,10 @@ function render(route, [title, description]) {
   return html;
 }
 
+// The public Website router sends the former Contact and Press pages to Support.
+delete pages['/contact'];
+delete pages['/press'];
+
 for (const article of articles) pages[article.path] = [article.title, article.description];
 
 let count = 0;
