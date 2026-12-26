@@ -83,7 +83,7 @@ export default function SeoMetadata() {
       script.textContent = JSON.stringify([{
         '@context': 'https://schema.org', '@type': 'Article', headline: article.headline,
         description: article.description, datePublished: article.datePublished,
-        dateModified: article.datePublished, mainEntityOfPage: canonical,
+        dateModified: article.dateModified || article.datePublished, mainEntityOfPage: canonical,
         author: {'@type':'Organization',name:'AnyRyde'},
         publisher: {'@type':'Organization',name:'AnyRyde',logo:{'@type':'ImageObject',url:`${ORIGIN}/images/anyryde.png`}},
       }, {

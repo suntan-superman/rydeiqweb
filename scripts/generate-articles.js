@@ -52,9 +52,10 @@ const articles = sections.map((section, index) => {
   const description = /\*\*Meta description:\*\* (.+)/.exec(segment)?.[1];
   const url = /\*\*Suggested URL:\*\* https:\/\/anyryde\.com(\/articles\/[^\s]+)/.exec(segment)?.[1];
   const datePublished = /\*\*Published:\*\* (\d{4}-\d{2}-\d{2})/.exec(segment)?.[1] || '2026-12-10';
+  const dateModified = /\*\*Updated:\*\* (\d{4}-\d{2}-\d{2})/.exec(segment)?.[1];
   const body = segment.slice(segment.indexOf('\n# ') + 1).replace(/\n---\s*$/, '').trim();
   if (!title || !description || !url || !body.startsWith('# ')) throw Error(`Incomplete article ${index + 1}`);
-  return {slug:url.split('/')[2],path:url,title,description,headline:body.split('\n')[0].slice(2),datePublished,html:markdown(body)};
+  return {slug:url.split('/')[2],path:url,title,description,headline:body.split('\n')[0].slice(2),datePublished,...(dateModified ? {dateModified} : {}),html:markdown(body)};
 });
 fs.writeFileSync(path.join(root, 'src/web/seo-articles.json'), JSON.stringify(articles, null, 2) + '\n');
 console.log(`generate-articles: prepared ${articles.length} approved articles`);
