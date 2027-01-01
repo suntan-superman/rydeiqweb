@@ -44,7 +44,7 @@ function markdown(body) {
   }
   return out.join('\n');
 }
-const sections = [...source.matchAll(/^## Article (\d) — Publication metadata\s*$/gm)];
+const sections = [...source.matchAll(/^## Article (\d+) — Publication metadata\s*$/gm)];
 if (!sections.length) throw Error('Expected approved SEO articles');
 const articles = sections.map((section, index) => {
   const segment = source.slice(section.index, sections[index + 1]?.index ?? source.indexOf('## Reference links for editorial verification'));
